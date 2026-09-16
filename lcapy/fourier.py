@@ -1,4 +1,4 @@
-r"""This module provides support for Fourier transforms.  It calculates
+"""This module provides support for Fourier transforms.  It calculates
 the bilateral Fourier transform using:
 
    S(f) = \int_{-\infty}^{\infty} s(t) e^{-j * 2 * \pi * t} dt
@@ -21,12 +21,12 @@ Copyright 2016--2023 Michael Hayes, UCECE
 
 from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
-from sympy import DiracDelta, Heaviside, FourierTransform, Integral
+from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum
 from sympy import fourier_transform as sympy_fourier_transform, Function
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
-from .utils import factor_const, similarity_shift, expand_functions
-from .extrafunctions import rect, sincn, sincu, trap, tri
+from .utils import factor_const, similarity_shift, expand_functions, scale_shift
+from .extrafunctions import rect, sincn, sincu, trap, tri, comb
 
 __all__ = ('FT', )
 
@@ -258,6 +258,9 @@ class FourierTransformer(BilateralForwardTransformer):
                 return const1 * sincn(f)
             elif other.is_Function and other.func == tri and other.args[0] == t:
                 return const1 * sincn(f)**2
+            elif other.is_Function and other.func == comb and other.args[0] == t:
+                T = other.args[1]
+                return const1 * comb(f, 1 / T) / T
             elif other.is_Function and other.func == trap and other.args[0] == t:
                 alpha = other.args[1]
 
@@ -315,6 +318,18 @@ class FourierTransformer(BilateralForwardTransformer):
 
             if expr == t * DiracDelta(t, 1):
                 return const * sf / (-I * 2 * pi)
+
+            # Look for Dirac comb as a summation
+            if isinstance(expr, Sum):
+                args = expr.args[1]
+                var = args.args[0]
+                sexpr = expr.args[0]
+                func = sexpr.func
+                if func == DiracDelta and sexpr.has(var) and \
+                   args[1] == -oo and args[2] == oo:
+                    scale, shift = scale_shift(sexpr.args[0], var)
+                    if shift == t or shift == -t:
+                        return const * comb(f, 1 / scale) / scale
 
             # Apply similarity and shift theorems.
             expr2, scale, shift = similarity_shift(expr, t)

@@ -285,7 +285,7 @@ def remove_images(expr, var, dt, m1=0, m2=0):
 
 
 def similarity_shift(expr, var):
-    """Rewrite foo(a * t + b) as foo(t) and return a, b."""
+    """Rewrite foo(a * t + b) as foo(t) and return foo(t), a, b."""
 
     scale = None
     shift = None
