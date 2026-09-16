@@ -314,3 +314,20 @@ class rampstep(sym.Function):
 
         x = self.args[0]
         return ramp(x) - ramp(x - 1)
+
+
+class comb(sym.Function):
+    r"""Dirac delta comb of period T"""
+
+    @classmethod
+    def eval(cls, val, T):
+        pass
+
+    def rewrite(self, *args, **hints):
+
+        x = self.args[0]
+        T = self.args[1]
+
+        m = sym.symbols('m')
+
+        return sym.Sum(sym.DiracDelta(x - m * T), (m, -sym.oo, sym.oo))

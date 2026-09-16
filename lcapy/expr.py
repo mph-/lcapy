@@ -2353,6 +2353,9 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             def dirac(arg):
                 return np.inf if arg == 0.0 else 0.0
 
+            def comb(arg, T):
+                return np.inf if arg % T == 0.0 else 0.0
+
             def unitimpulse(arg):
                 return 1.0 if arg == 0 else 0.0
 
@@ -2400,7 +2403,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                                'sincu': sincu, 'psinc': psinc,
                                'rect': rect, 'tri': tri, 'trap': trap,
                                'ramp': ramp, 'rampstep': rampstep,
-                               'sqrt': sqrt, 'exp': exp, 'sign': sign},
+                               'sqrt': sqrt, 'exp': exp, 'sign': sign,
+                               'comb': comb},
                               "scipy", "numpy", "math", "sympy"])
 
             def func(arg):
@@ -2422,7 +2426,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                     result = complex(expr.limit(var, arg))
                 # u(t) -
                 if np.isinf(result):
-                    result = complex(sym.simplify(expr).limit(var, arg))
+                    try:
+                        result = complex(sym.simplify(expr).limit(var, arg))
+                    except NotImplementedError:
+                        # comb() fails on limit
+                        pass
                 return result
 
             try:

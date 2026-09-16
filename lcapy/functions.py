@@ -18,7 +18,7 @@ __all__ = ('conjugate', 'sqrt', 'exp', 'log', 'log10', 'sin', 'cos',
            'Eq', 'Ne', 'Lt', 'Le', 'Gt', 'Ge', 'Derivative',
            'Integral', 'Max', 'Min', 're', 'im', 'MatMul', 'MatAdd',
            'Mul', 'Pow', 'degrees', 'radians', 'limit', 'besseli',
-           'besselj', 'erf', 'erfc', 'dirac')
+           'besselj', 'erf', 'erfc', 'dirac', 'comb')
 
 from .extrafunctions import Degrees as Degrees1
 from .extrafunctions import Radians as Radians1
@@ -34,6 +34,7 @@ from .extrafunctions import tri as tri1
 from .extrafunctions import trap as trap1
 from .extrafunctions import ramp as ramp1
 from .extrafunctions import rampstep as rampstep1
+from .extrafunctions import comb as comb1
 
 
 class Function(object):
@@ -274,6 +275,8 @@ trap = function_wrap(trap1)
 ramp = function_wrap(ramp1)
 
 rampstep = function_wrap(rampstep1)
+
+comb = function_wrap(comb1)
 
 besseli = function_wrap(sym.besseli)
 
