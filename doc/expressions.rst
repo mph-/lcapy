@@ -217,7 +217,7 @@ Lcapy has the following built-in functions: `sin`, `cos`, `tan`,
 `sincu`, `tri`, `trap`, `Heaviside`, `H`, `u`, `DiracDelta`, `delta`,
 `unitimpulse`, `unitstep`, `Piecewise`, `Derivative`, `Integral`,
 `integrate`, `diff`, `besseli`, `besselj`, `erf`, `erfc`, `factorial`,
-`Min`, and `Max` among others.
+`comb`, `Sum`, `Min`, and `Max` among others.
 
 Other SymPy functions can be converted to Lcapy functions using the
 `Function` class, for example:
@@ -3112,6 +3112,17 @@ It is sometimes called the aliased sinc function and is similar to the Dirichlet
    :width: 12cm
 
 Note, `psinc(2, t)` is equivalent to `cos(pi * t)`.
+
+
+Dirac comb comb(t, T)
+---------------------------------
+
+The Dirac comb `comb(t, T)` is an ininite sequence of Dirac deltas, spaced by `T`.  It is defined as
+
+.. math::
+   comb(t, T) = \sum_{m=-\infty}^{\infty} \delta(t - m T)
+
+This is the ideal sampling function.
 
 
 Discrete-time unit step u[n]
