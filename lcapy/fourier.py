@@ -8,7 +8,7 @@ by using Dirac deltas.  For example, a, cos(a * t), sin(a * t), exp(j
 * a * t).
 
 
-Copyright 2016--2023 Michael Hayes, UCECE
+Copyright 2016--2026 Michael Hayes, UCECE
 
 """
 
@@ -103,12 +103,17 @@ class FourierTransformer(BilateralForwardTransformer):
 
         f1 = expr2.args[0]
         f2 = expr2.args[1]
-        # TODO: apply similarity theorem if have f(a * tau) etc.
 
-        if (f1.args[0] == var and f2.args[0] == t - var):
+        # Apply similarity theorem if have f(a * tau) etc.
+        foo1a, scale1, shift1 = similarity_shift(f1, var)
+        foo2a, scale2, shift2 = similarity_shift(f2, var)
+        foo1b, scale1, shift1 = similarity_shift(f1, t - var)
+        foo2b, scale2, shift2 = similarity_shift(f2, t - var)
+
+        if (foo1a.args[0] == var and foo2b.args[0] == t - var):
             F1 = self.term(f1, var, f)
             F2 = self.term(f2.subs(t - var, t), t, f)
-        elif (f2.args[0] == var and f1.args[0] == t - var):
+        elif (foo2a.args[0] == var and foo1b.args[0] == t - var):
             F1 = self.term(f1.subs(t - var, t), t, f)
             F2 = self.term(f2, var, f)
         else:
