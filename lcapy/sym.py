@@ -6,6 +6,8 @@ Copyright 2014--2022 Michael Hayes, UCECE
 """
 
 
+import tokenize
+import unicodedata
 from .config import excludes, aliases
 from sympy.parsing.sympy_parser import parse_expr, auto_number, rationalize
 try:
@@ -14,7 +16,7 @@ except:
     from sympy.parsing.sympy_tokenize import NUMBER, NAME, OP
 
 from sympy import Basic, Symbol, Expr, Atom
-from sympy.core.function import AppliedUndef
+from sympy.core.function import AppliedUndef, FunctionClass
 import sympy as sym
 import re
 from .state import state
@@ -28,38 +30,121 @@ from warnings import warn
 __all__ = ('sympify', 'simplify', 'symbol_delete')
 
 
-global_dict = {}
-exec('from sympy import *', global_dict)
+_pure_callables = (
+    sym.sqrt, sym.cbrt, sym.root, sym.real_root, sym.diff, sym.integrate,
+    sym.limit, sym.summation, sym.product, sym.Matrix, rect, dtrect, tri,
+    trap, dtsign, sincn, sincu, psinc, ramp, rampstep, UnitImpulse, UnitStep)
+_pure_callable_ids = frozenset(id(obj) for obj in _pure_callables)
+
+
+def _safe_namespace_value(obj):
+    if id(obj) in _pure_callable_ids:
+        return True
+    if isinstance(obj, FunctionClass):
+        return True
+    if isinstance(obj, type):
+        return issubclass(obj, Basic)
+    if isinstance(obj, Basic):
+        return not callable(obj)
+    return False
+
+
+_sympy_namespace = {}
+exec('from sympy import *', _sympy_namespace)
+_removed_callable_names = frozenset(
+    name for name, obj in _sympy_namespace.items()
+    if callable(obj) and not _safe_namespace_value(obj)) | frozenset((
+        'S', 'sympify', 'lambdify', 'parse_expr', 'test', 'solve'))
+
+global_dict = {
+    name: obj for name, obj in _sympy_namespace.items()
+    if _safe_namespace_value(obj)}
+global_dict['__builtins__'] = {}
 
 for _alias, _name in aliases.items():
     global_dict[_alias] = global_dict[_name]
 
 global_dict['abs'] = sym.Abs
-# Populate Lcapy defined functions
-global_dict['rect'] = rect
-global_dict['tri'] = tri
-global_dict['trap'] = trap
-global_dict['sincn'] = sincn
-global_dict['sincu'] = sincu
-global_dict['psinc'] = psinc
-global_dict['dtrect'] = dtrect
-global_dict['dsign'] = dtsign
-global_dict['ui'] = UnitImpulse
-global_dict['us'] = UnitStep
-global_dict['ramp'] = ramp
-global_dict['rampstep'] = rampstep
-
+global_dict.update({
+    'rect': rect,
+    'tri': tri,
+    'trap': trap,
+    'sincn': sincn,
+    'sincu': sincu,
+    'psinc': psinc,
+    'dtrect': dtrect,
+    'dsign': dtsign,
+    'ui': UnitImpulse,
+    'us': UnitStep,
+    'ramp': ramp,
+    'rampstep': rampstep,
+})
 
 for _symbol in excludes:
-    try:
-        global_dict.pop(_symbol)
-    except:
-        pass
+    global_dict.pop(_symbol, None)
+
+
+_module_callable_ids = frozenset(
+    id(obj) for obj in global_dict.values() if callable(obj))
 
 
 symbol_dict = {}
 for name in ['Symbol', 'Function', 'Integer']:
     symbol_dict[name] = global_dict[name]
+
+
+def _evaluation_namespace(source_globals):
+    if not source_globals or source_globals is global_dict:
+        return global_dict, _removed_callable_names
+
+    namespace = {'__builtins__': {}}
+    removed_names = set(_removed_callable_names)
+    for name, obj in source_globals.items():
+        if (callable(obj) and id(obj) in _module_callable_ids or
+                not callable(obj) and _safe_namespace_value(obj)):
+            namespace[name] = obj
+        elif callable(obj):
+            removed_names.add(name)
+    return namespace, removed_names
+
+
+_allowed_token_types = frozenset((
+    NAME, NUMBER, OP, tokenize.ENDMARKER, tokenize.NEWLINE, tokenize.NL,
+    tokenize.INDENT, tokenize.DEDENT))
+
+
+def _validate_tokens(tokens, local_dict, removed_names):
+    for index, (token_type, value) in enumerate(tokens):
+        if token_type not in _allowed_token_types:
+            raise ValueError('Unsupported token in expression')
+        if token_type == OP and value == '.':
+            raise ValueError('Attribute access is not allowed in expressions')
+        if token_type != NAME:
+            continue
+
+        if value.startswith('__') or value.endswith('__'):
+            raise ValueError('Dunder names are not allowed in expressions')
+        if unicodedata.normalize('NFKC', value) != value:
+            raise ValueError('Non-normalized names are not allowed in '
+                             'expressions')
+
+        next_index = index + 1
+        while (next_index < len(tokens) and
+               tokens[next_index][0] in (tokenize.NEWLINE, tokenize.NL)):
+            next_index += 1
+        if (next_index < len(tokens) and tokens[next_index] == (OP, '(') and
+                (value in removed_names or
+                 value in local_dict and
+                 callable(local_dict[value]) and
+                 not _safe_local_value(local_dict[value]))):
+            raise ValueError('Callable %s is not allowed in expressions' %
+                             value)
+
+
+def _safe_local_value(obj):
+    if callable(obj):
+        return id(obj) in _module_callable_ids
+    return isinstance(obj, Basic)
 
 
 def capitalize_name(name):
@@ -78,6 +163,7 @@ def symbols_find(arg):
     symbols = []
 
     def find_symbol(tokens, local_dict, global_dict):
+        _validate_tokens(tokens, local_dict, removed_names)
 
         for tok in tokens:
             tokNum, tokVal = tok
@@ -94,8 +180,9 @@ def symbols_find(arg):
         return ([(NUMBER, '0')])
 
     if isinstance(arg, str):
+        parser_globals, removed_names = _evaluation_namespace(global_dict)
         parse_expr(arg, transformations=(find_symbol, ),
-                   global_dict=global_dict, local_dict={}, evaluate=False)
+                   global_dict=parser_globals, local_dict={}, evaluate=False)
 
         return symbols
 
@@ -118,14 +205,14 @@ def parse(string, symbols=None, evaluate=True, local_dict=None,
 
     if local_dict is None:
         local_dict = {}
-    if global_dict is None:
-        global_dict = {}
+    global_dict, removed_names = _evaluation_namespace(global_dict)
 
     cache = assumptions.pop('cache', True)
 
     def auto_symbol(tokens, local_dict, global_dict):
         """Inserts calls to ``Symbol`` or ``Function`` for undefined
         variables/functions."""
+        _validate_tokens(tokens, local_dict, removed_names)
         result = []
 
         tokens.append((None, None))  # so zip traverses all tokens
@@ -151,15 +238,12 @@ def parse(string, symbols=None, evaluate=True, local_dict=None,
                 if name in global_dict:
 
                     obj = global_dict[name]
-                    if isinstance(obj, (Basic, type)):
+                    if isinstance(obj, Basic) or _safe_namespace_value(obj):
                         result.append((NAME, name))
                         continue
 
-                    if callable(obj):
-                        result.append((NAME, name))
-                        continue
-
-                if name in local_dict:
+                if (name in local_dict and
+                        _safe_local_value(local_dict[name])):
                     # print('Found %s' % name)
                     # Could check assumptions.
                     result.append((NAME, name))
