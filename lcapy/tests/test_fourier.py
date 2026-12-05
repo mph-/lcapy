@@ -20,10 +20,9 @@ class LcapyTester(unittest.TestCase):
 
     def test_inverse_fourier(self):
 
-        self.assertEqual((f * 0 + 1).IFT(), DiracDelta(t),
-                         "1")
-        self.assertEqual((f * 0 + 10).IFT(), 10
-                         * DiracDelta(t), "0")
+        self.assertEqual((f * 0 + 1).IFT(), DiracDelta(t), "1")
+        self.assertEqual((f * 0 + 10).IFT(), 10 * DiracDelta(t), "0")
+        self.assertEqual(f.IFT(), DiracDelta(t, 1) * j / (2 * pi) , "f")
         self.assertEqual(FourierDomainExpression('V(f)').IFT(),
                          TimeDomainExpression('v(t)'), "V(f)")
         self.assertEqual(FourierDomainExpression('10 * V(f)').IFT(),
