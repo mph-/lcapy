@@ -357,7 +357,7 @@ class Cpt(ImmittanceMixin):
         return self._netsubs(node_map)
 
     def _netmake1(self, name, nodes=None, args=None, opts=None,
-                  ignore_keyword=False, s_hack=False):
+                  ignore_keyword=False):
 
         if nodes is None:
             nodes = self.relnodes
@@ -384,10 +384,8 @@ class Cpt(ImmittanceMixin):
                     continue
                 arg = 0
 
-            fmtarg = self._arg_format(arg)
-            fmtargs.append(fmtarg)
+            fmtargs.append(self._arg_format(arg))
 
-        # Remove single arg if it has the same name as the component.
         if len(fmtargs) == 1 and fmtargs[0] == relname:
             fmtargs = []
 
@@ -412,19 +410,6 @@ class Cpt(ImmittanceMixin):
                and self.keyword[1] != '':
                 parts.append(self.keyword[1])
 
-        # Hack.  There should be a cleaner way.  This is for voltage
-        # and current sources.
-        if s_hack and len(args) == 1:
-            arg = args[0]
-            try:
-                # Handle expressions such as 'L * i0' that cannot be
-                # recognised as a Laplace domain expression by using
-                # the s keyword.
-                if arg.is_laplace_domain and not arg.has(s):
-                    parts.extend('s')
-            except AttributeError:
-                pass
-                
         parts.extend(fmtargs)
 
         net = ' '.join(parts)
@@ -453,11 +438,11 @@ class Cpt(ImmittanceMixin):
         return self._netmake1(self.namespace + self.relname, opts=opts)
 
     def _netmake_variant(self, newtype, nodes=None, args=None, opts=None,
-                         suffix='', s_hack=False):
+                         suffix=''):
         """This is used for changing cpt name from C1 to ZC1"""
 
         name = self.namespace + newtype + self.relname + suffix
-        return self._netmake1(name, nodes, args, opts, s_hack=s_hack)
+        return self._netmake1(name, nodes, args, opts)
 
     def _netmake_expand(self, name, nodes=None, args=None, opts=None):
         """This is used for expanding a component into multiple components"""
@@ -1115,8 +1100,7 @@ class RLC(Cpt):
         opts.strip_all_labels()
 
         vnet = self._netmake_variant('V', nodes=(dummy_node, self.relnodes[1]),
-                                     args=self.Voc.laplace()(var), opts=opts,
-                                     s_hack=True)
+                                     args=self.Voc.laplace()(var), opts=opts)
         if voltage_opts == {}:
             return znet + '\n' + vnet
 
