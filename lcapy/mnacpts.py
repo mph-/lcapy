@@ -1099,8 +1099,12 @@ class RLC(Cpt):
         # Strip voltage and current labels from voltage source.
         opts.strip_all_labels()
 
+        vargs = self.Voc.laplace()(var)
+        if kind == 's':
+            vargs = ('s', vargs)
+
         vnet = self._netmake_variant('V', nodes=(dummy_node, self.relnodes[1]),
-                                     args=self.Voc.laplace()(var), opts=opts)
+                                     args=vargs, opts=opts)
         if voltage_opts == {}:
             return znet + '\n' + vnet
 
