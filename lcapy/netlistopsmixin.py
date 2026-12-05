@@ -24,8 +24,8 @@ class NetlistOpsMixin:
 
         sources = self.independent_sources
         if sources != []:
-            s = 'Circuit has an independent source: %s.  '
-            'Use kill() or prune() first.' % sources
+            s = ('Circuit has an independent source: %s.  '
+                 'Use kill() or prune() first.' % sources)
             if nowarn:
                 raise ValueError(s)
             else:
