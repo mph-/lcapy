@@ -419,6 +419,108 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(a.L.I(s), current(
             'i0 / (s + R / L)'), "L current wrong")
 
+    def test_s_model_initial_condition_source_kind(self):
+        """Check initial-condition voltage sources are Laplace sources."""
+
+        circuits = {
+            'VL1': Circuit('R1 1 0 1\nL1 1 0 1 2'),
+            'VC1': Circuit('R1 1 0 1\nC1 1 0 1 2'),
+        }
+
+        for source_name, circuit in circuits.items():
+            with self.subTest(source=source_name):
+                self.assertEqual(
+                    circuit.s_model().elements[source_name].keyword[1], 's')
+                self.assertNotEqual(
+                    circuit.ac_model().elements[source_name].keyword[1], 's')
+
+    def test_s_model_initial_conditions_with_source(self):
+        """Check s_model response matches the original circuit."""
+
+        for component in ('L1 2 0 1 2', 'C1 2 0 1 2'):
+            with self.subTest(component=component):
+                circuit = Circuit('V1 1 0 {u(t)}\nR1 1 2 1\n' + component)
+                self.assertEqual(circuit.s_model()[2].V(s), circuit[2].V(s))
+
+    def test_s_model_initial_inductor_current(self):
+        """Check generated equations include the inductor initial current."""
+
+        symbolic = Circuit('''
+        R1 1 0 R1
+        R2 1 2 R2
+        L1 2 0 L i0
+        ''').s_model()
+
+        mesh_response = LoopAnalysis(symbolic).matrix_equations(
+            invert=True).rhs.sympy.doit()[0]
+        expected = current('L * i0 / (L * s + R1 + R2)').sympy
+        self.assertEqual(sym.simplify(mesh_response - expected), 0)
+
+        numeric = Circuit('''
+        R1 1 0 1
+        R2 1 2 2
+        L1 2 0 1 2
+        ''').s_model()
+        expected = 2 / (s.sympy + 3)
+        mesh_response = LoopAnalysis(numeric).matrix_equations(
+            invert=True).rhs.sympy.doit()[0]
+        self.assertEqual(sym.simplify(mesh_response - expected), 0)
+        self.assertEqual(sym.simplify(mesh_response.subs(s.sympy, 1)),
+                         sym.Rational(1, 2))
+
+        nodal_response = NodalAnalysis(numeric).matrix_equations(
+            invert=True).rhs.sympy.doit()
+        mna_response = numeric.matrix_equations(
+            invert=True).rhs.sympy.doit()
+        for nodal, mna in zip(nodal_response, mna_response):
+            self.assertEqual(sym.simplify(nodal - mna), 0)
+
+        inductor_current = numeric.modified_nodal_analysis().Idict[
+            'VL1'].sympy
+        self.assertEqual(sym.simplify(inductor_current - expected), 0)
+
+    def test_s_model_capacitor_initial_voltage(self):
+        """Check generated capacitor source has its Laplace initial voltage."""
+
+        model = Circuit('''
+        R1 1 0 1
+        C1 1 0 1 2
+        ''').s_model()
+
+        self.assertEqual(model.elements['VC1'].keyword[1], 's')
+        node_voltage = model.modified_nodal_analysis().Vdict['1'].sympy
+        expected = 2 / (s.sympy + 1)
+        self.assertEqual(sym.simplify(node_voltage - expected), 0)
+
+    def test_s_model_initial_conditions_with_mutual_inductance(self):
+        """Check coupled inductors retain Laplace initial-condition sources."""
+
+        model = Circuit('''
+        R1 1 0 1
+        L1 1 0 1 2
+        R2 2 0 2
+        L2 2 0 3 1
+        K1 L1 L2 0.5
+        ''').s_model()
+
+        self.assertEqual(model.elements['VL1'].keyword[1], 's')
+        self.assertEqual(model.elements['VL2'].keyword[1], 's')
+
+    def test_s_model_zero_and_unspecified_initial_conditions(self):
+        """Check zero and absent initial conditions do not add sources."""
+
+        components = (
+            ('L1 1 0 1', 'VL1'),
+            ('L1 1 0 1 0', 'VL1'),
+            ('C1 1 0 1', 'VC1'),
+            ('C1 1 0 1 0', 'VC1'),
+        )
+
+        for component, source_name in components:
+            with self.subTest(component=component):
+                model = Circuit('R1 1 0 1\n' + component).s_model()
+                self.assertNotIn(source_name, model.elements)
+
     def test_RC_ivp(self):
         """Check RC IVP"""
 
