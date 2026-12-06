@@ -39,7 +39,7 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual((t * 0 + 1).FT().IFT(), 1)
 
         # t
-        self.assertEqual(t.FT(), DiracDelta(f, 1) / (j * 2 * pi))
+        self.assertEqual(t.FT(), j * DiracDelta(f, 1) / (2 * pi))
         self.assertEqual(t.FT().IFT(), t)
 
         # t**2
