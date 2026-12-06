@@ -1,6 +1,6 @@
 """This module provides common utility functions.
 
-Copyright 2021--2022 Michael Hayes, UCECE
+Copyright 2021--2026 Michael Hayes, UCECE
 """
 
 from warnings import warn
@@ -19,7 +19,8 @@ def factor_const(expr, var):
     """
 
     # Convert exp(I*(2*pi*t + 3)) to exp(3*I)*exp(2*I*pi*t)
-    expr = expr.expand()
+    # FIXME, this breaks test_ztransform
+    # expr = expr.expand()
 
     # Perhaps use expr.as_coeff_Mul() ?
 
