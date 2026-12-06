@@ -1164,7 +1164,16 @@ R2 1 2 R2
 L1 2 0 L1 i0
 """)
 
-        self.assertEqual(cct._analysis_kind(), 'laplace', 'IVP')
+        self.assertEqual(cct._analysis_kind(), 'laplace', 'IVP no source')
+
+        cct = Circuit("""
+V1 3 0
+R1 3 0 R1
+R2 1 2 R2
+L1 2 0 L1 i0
+""")
+
+        self.assertEqual(cct._analysis_kind(), 'laplace', 'IVP one source')
 
         cct = Circuit("""
 R1 1 0 R1
