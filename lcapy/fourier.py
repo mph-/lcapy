@@ -21,11 +21,12 @@ Copyright 2016--2026 Michael Hayes, UCECE
 
 from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
-from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum
+from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
 from sympy import fourier_transform as sympy_fourier_transform, Function
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
-from .utils import factor_const, similarity_shift, expand_functions, scale_shift
+from .utils import factor_const, similarity_shift, expand_functions
+from .utils import scale_shift, twiddle
 from .extrafunctions import rect, sincn, sincu, trap, tri, comb
 
 __all__ = ('FT', )
@@ -44,6 +45,10 @@ class FourierTransformer(BilateralForwardTransformer):
 
     def sympy(self, expr, t, f):
 
+        if False:
+            print('Using sympy for %s' % expr)
+
+        f = -f if self.is_inverse else f
         result = sympy_fourier_transform(expr, t, f)
         if expr != 0 and result == 0:
             # There is a bug in SymPy where it returns 0.
@@ -68,6 +73,20 @@ class FourierTransformer(BilateralForwardTransformer):
 
         result = func(f)
         return result
+
+    def sum(self, expr, t, f):
+
+        # Look for Dirac comb as a summation
+        args = expr.args[1]
+        var = args.args[0]
+        sexpr = expr.args[0]
+        func = sexpr.func
+        if func == DiracDelta and sexpr.has(var) and \
+           args[1] == -oo and args[2] == oo:
+            scale, shift = scale_shift(sexpr.args[0], var)
+            if shift == t or shift == -t:
+                return comb(f, 1 / scale) / scale
+        return None
 
     def integral(self, expr, t, f):
 
@@ -97,253 +116,226 @@ class FourierTransformer(BilateralForwardTransformer):
         if (limits[0] != -oo) or (limits[1] != oo):
             self.error('Need indefinite limits')
 
-        if ((len(expr.args) != 2) or not expr2.is_Mul or
-                not expr2.args[0].is_Function or not expr2.args[1].is_Function):
-            self.error('Need integral of product of two functions')
+        if (len(expr.args) != 2) or not expr2.is_Mul:
+            self.error('Need integral of product of two expressions')
 
         f1 = expr2.args[0]
         f2 = expr2.args[1]
 
-        # Apply similarity theorem if have f(a * tau) etc.
-        foo1a, scale1, shift1 = similarity_shift(f1, var)
-        foo2a, scale2, shift2 = similarity_shift(f2, var)
-        foo1b, scale1, shift1 = similarity_shift(f1, t - var)
-        foo2b, scale2, shift2 = similarity_shift(f2, t - var)
+        def convolution1(g, h, tau, t, f):
 
-        if (foo1a.args[0] == var and foo2b.args[0] == t - var):
-            F1 = self.term(f1, var, f)
-            F2 = self.term(f2.subs(t - var, t), t, f)
-        elif (foo2a.args[0] == var and foo1b.args[0] == t - var):
-            F1 = self.term(f1.subs(t - var, t), t, f)
-            F2 = self.term(f2, var, f)
-        else:
-            self.error('Cannot recognise convolution')
+            if not g.has(tau) or g.has(t):
+                return None
+            u = Symbol('_dummy')
+            h = h.subs(t, u + tau).simplify()
+            if h.has(t) or h.has(tau):
+                return None
 
-        return const2 * F1 * F2
+            G = self.term(g, tau, f)
+            H = self.term(h, u, f)
+            return G * H
+
+        result = convolution1(f1, f2, var, t, f)
+        if result is not None:
+            return const * result
+
+        result = convolution1(f2, f1, var, t, f)
+        if result is not None:
+            return const * result
+
+        self.error('Cannot recognise convolution')
+
+    def product(self, expr, factors, t, f):
+
+        if len(factors) == 1:
+            self.error('Internal error: single factor')
+
+        result = self.term(factors[0], t, f)
+
+        for m in range(len(factors) - 1):
+            nu = self.dummy_var(expr, 'tau' if self.is_inverse else 'nu',
+                                level=m, real=True)
+            factor2 = self.term(factors[m + 1], t, f)
+            result = Integral(result.subs(f, f - nu) * factor2.subs(f, nu),
+                              (nu, -oo, oo))
+
+        return result
 
     def function(self, expr, t, f):
 
-        # Handle expressions with a function of FOO, e.g.,
-        # v(t), v(t) * y(t),  3 * v(t) / t, v(4 * a * t), etc.,
+        # Note, f is not negated for an inverse transform if the
+        # function is even.
 
-        if not expr.has(AppliedUndef):
-            self.error()
+        if not expr.is_Function:
+            self.error('Expression not a function')
+        if not expr.args[0] == t:
+            self.error('Expression not a function of t')
 
-        const, expr = factor_const(expr, t)
+        func = expr.func
 
-        if isinstance(expr, AppliedUndef) and expr.args[0] == t:
-            return self.func(expr, t, f) * const
+        if func == rect:
+            return sincn(f)
+        elif func == tri:
+            return sincn(f)**2
+        elif func == comb:
+            T = expr.args[1]
+            return comb(f, 1 / T) / T
+        elif func == trap:
+            alpha = expr.args[1]
 
-        tsym = sympify(str(t))
-        expr = expr.subs(tsym, t)
+            # Check for trap(t, 0) = rect(t)
+            if alpha == 0:
+                return sincn(f)
+            return alpha * sincn(f) * sincn(alpha * f)
+        elif func == Heaviside:
+            return 1 / (I * 2 * pi * f) + DiracDelta(f) / 2
+        elif func == sincn:
+            return rect(f)
+        elif func == sincu:
+            return pi * rect(f * pi)
+        elif func == rect:
+            return sincn(f)
 
-        rest = S.One
-        undefs = []
-        for factor in expr.as_ordered_factors():
-            if isinstance(factor, AppliedUndef):
-                if factor.args[0] != t:
-                    self.error('Weird function %s not of %s' % (factor, t))
-                undefs.append(factor)
-            else:
-                rest *= factor
+        return None
 
-        if rest.has(AppliedUndef):
-            # Have something like 1/v(t)
-            self.error()
+    def common(self, expr, t, f):
 
-        exprs = undefs
-        if rest.has(t):
-            exprs = exprs + [rest]
-            rest = S.One
-
-        result = self.term(exprs[0], t, f) * rest
-
-        if len(exprs) == 1:
-            return result * const
-
-        for m in range(len(exprs) - 1):
-            nu = self.dummy_var(expr, 'tau' if self.is_inverse else 'nu',
-                                level=m, real=True)
-            expr2 = self.term(exprs[m + 1], t, f)
-            result = Integral(result.subs(f, f - nu) * expr2.subs(f, nu),
-                              (nu, -oo, oo))
-
-        return result * const
-
-    def term(self, expr, t, f):
-
-        const, expr = factor_const(expr, t)
-
-        if expr.has(Integral):
-            return self.integral(expr, t, f) * const
-
-        if isinstance(expr, AppliedUndef) and expr.args[0] == t:
-            return self.func(expr, t, f) * const
-
-        # TODO add u(t) <-->  delta(f) / 2 - j / (2 * pi * f)
-
-        if expr.has(AppliedUndef) and expr.args[0] == t:
-            # Handle v(t), v(t) * y(t),  3 * v(t) / t etc.
-            return self.function(expr, t, f) * const
-
-        # Check for constant.
-        if not expr.has(t):
-            return expr * DiracDelta(f) * const
-
-        one = S.One
-        const1 = const
-        other = one
-        exps = one
-        factors = expr.expand().as_ordered_factors()
-        for factor in factors:
-            if not factor.has(t):
-                const1 *= factor
-            else:
-                if factor.is_Function and factor.func == exp and factor.args[0].has(I):
-                    exps *= factor
-                else:
-                    other *= factor
-
+        # Note, f is negated for an inverse transform, except if the
+        # function is even.
         sf = -f if self.is_inverse else f
-        st = -t if self.is_inverse else t
 
-        if other != 1 and exps == 1:
-            if other == t:
-                return const1 * I / (2 * pi) * DiracDelta(sf, 1)
-            elif other == t**2:
-                return -const1 / (2 * pi)**2 * DiracDelta(sf, 2)
-            # TODO check for other powers of t...
-            elif other == abs(t):
-                return -const1 / (2 * (pi * sf)**2)
-            elif other == sign(t):
-                return const1 / (I * pi * sf)
-            elif other == sign(t) * t:
-                return -const1 * 2 / (2 * pi * f)**2
-            elif other == Heaviside(t):
-                return const1 / (I * 2 * pi * f) + const1 * DiracDelta(sf) / 2
-            elif other == 1 / t:
-                return -const1 * I * pi * sign(sf)
-            elif other == 1 / t**2:
-                return -const1 * 2 * pi**2 * sf * sign(sf)
-            elif False and other == exp(t):
-                # SymPy does not like Dirac Delta of a complex argument.
-                return DiracDelta(sf + I / (2 * pi))
-            elif other.is_Function and other.func == Heaviside and other.args[0] == t:
-                return (const1 / (I * 2 * pi * sf) + const1 * DiracDelta(sf) / 2)
-            elif other == Heaviside(t) * t:
-                return -const1 / (2 * pi * f)**2 + const1 * I * DiracDelta(sf, 1) / (4 * pi)
-            # t * u(t - tau)
-            elif (other.is_Mul and len(other.args) == 2 and
-                  other.args[0] == t and other.args[1].is_Function and
-                  other.args[1].func == Heaviside and other.args[1].args[0] == t):
-                e = exp(I * 2 * pi * sf)
-                return I * DiracDelta(sf, 1) / (4 * pi) * e - 1 / (4 * pi**2 * f**2) * e
-            # exp(c1 * t + c0) * u(t)
-            elif (other.is_Mul and len(other.args) == 2 and
-                  other.args[1].is_Function and other.args[1].func == exp and
-                  other.args[1].args[0].is_polynomial(t) and
-                  other.args[1].args[0].as_poly(t).is_linear and
-                  other.args[0].is_Function and
-                  other.args[0].func == Heaviside and
-                  other.args[0].args[0] == t):
-                foo = other.args[1].args[0]
+        if expr == 1:
+            return DiracDelta(f)
+        elif expr == t:
+            if self.is_inverse:
+                return -I / (2 * pi) * DiracDelta(f, 1)
+            else:
+                return I / (2 * pi) * DiracDelta(f, 1)
+        elif expr == t**2:
+            return -1 / (2 * pi)**2 * DiracDelta(f, 2)
+        # TODO check for other powers of t...
+        elif expr == abs(t):
+            return -1 / (2 * (pi * f)**2)
+        elif expr == sign(t):
+            return 1 / (I * pi * sf)
+        elif expr == sign(t) * t:
+            return -2 / (2 * pi * f)**2
+        elif expr == Heaviside(t):
+            return 1 / (I * 2 * pi * sf) + DiracDelta(f) / 2
+        elif expr == DiracDelta(t):
+            return 1
+        elif expr == DiracDelta(t, 1):
+            return I * 2 * pi * sf
+        # TODO handle other derivatives of Dirac delta rather than
+        # relying on sympy
+        elif expr == 1 / t:
+            return -I * pi * sign(sf)
+        elif expr == 1 / t**2:
+            return -2 * pi**2 * sf * sign(sf)
+        elif (expr.is_Pow and expr.args[1] == 2 and
+              expr.args[0].is_Function and expr.args[0].func == sincn and
+              expr.args[0].args[0] == t):
+            expr = expr.args[0]
+            return tri(f)
+        elif False and expr == exp(t):
+            # SymPy does not like Dirac Delta of a complex argument.
+            return DiracDelta(sf + I / (2 * pi))
+        elif expr == Heaviside(t) * t:
+            return -1 / (2 * pi * f)**2 + I * DiracDelta(f, 1) / (4 * pi)
+        # t * u(t - tau)
+        elif (expr.is_Mul and len(expr.args) == 2 and
+              expr.args[0] == t and expr.args[1].is_Function and
+              expr.args[1].func == Heaviside and expr.args[1].args[0] == t):
+            e = exp(I * 2 * pi * sf)
+            return I * DiracDelta(f, 1) / (4 * pi) * e - 1 / (4 * pi**2 * f**2) * e
+        # exp(c1 * t + c0) * u(t)
+        elif (expr.is_Mul and len(expr.args) == 2 and
+              expr.args[1].is_Function and expr.args[1].func == exp and
+              expr.args[1].args[0].is_polynomial(t) and
+              expr.args[1].args[0].as_poly(t).is_linear and
+              expr.args[0].is_Function and
+              expr.args[0].func == Heaviside and
+              expr.args[0].args[0] == t):
+            foo = expr.args[1].args[0]
+            c0 = foo.coeff(t, 0)
+            c1 = foo.coeff(t, 1)
+            return exp(c0) / (I * 2 * pi * sf - c1)
+
+        # Sympy incorrectly gives exp(-a * t) instead of exp(-a * t) * Heaviside(t)
+        elif expr.is_Pow and expr.args[1] == -1 and expr.args[0].has(t):
+            foo = expr.args[0]
+
+            if (foo.is_polynomial(t) and foo.as_poly(t).is_linear and
+                foo.is_complex):
                 c0 = foo.coeff(t, 0)
                 c1 = foo.coeff(t, 1)
-                return const1 * exp(c0) / (I * 2 * pi * sf - c1)
-            elif other.is_Function and other.func == sincn and other.args[0] == t:
-                return const1 * rect(f)
-            elif other.is_Function and other.func == sincu and other.args[0] == t:
-                return const1 * pi * rect(f * pi)
-            elif (other.is_Pow and other.args[1] == 2 and
-                  other.args[0].is_Function and other.args[0].func == sincn and
-                  other.args[0].args[0] == t):
-                other = other.args[0]
-                return const1 * tri(f)
-            elif other.is_Function and other.func == rect and other.args[0] == t:
-                return const1 * sincn(f)
-            elif other.is_Function and other.func == tri and other.args[0] == t:
-                return const1 * sincn(f)**2
-            elif other.is_Function and other.func == comb and other.args[0] == t:
-                T = other.args[1]
-                return const1 * comb(f, 1 / T) / T
-            elif other.is_Function and other.func == trap and other.args[0] == t:
-                alpha = other.args[1]
+                s = (2 * pi * I) / c1
+                return s * exp(c0 * sf * s) * Heaviside(-sf)
+            elif foo.is_Function and foo.func == cosh and foo.args[0] == t:
+                return pi / cosh(pi**2 * sf)
+            elif foo.is_Function and foo.func == sinh and foo.args[0] == t:
+                return -I * pi * tanh(pi**2 * sf)
+            elif foo.is_Function and foo.func == tanh and expr.args[0] == t:
+                return -I * pi / sinh(pi**2 * sf)
 
-                # Check for rect
-                if alpha == 0:
-                    return const1 * sincn(f)
-                return alpha * const1 * sincn(f) * sincn(alpha * f)
+        elif (expr.is_Mul and expr.args[0] == t and
+              expr.args[1].is_Pow and expr.args[1].args[1] == -1 and
+              expr.args[1].args[0].is_Add and
+              not (expr.args[1].args[0].args[0] / t).has(t) and
+              not expr.args[1].args[0].args[1].has(t)):
+            a = expr.args[1].args[0].args[0] / t
+            b = expr.args[1].args[0].args[1] * I
 
-            #
-            # factor = other.factor()
-            # const2, factor2 = factor_const(factor, t)
-            # if factor2.is_Pow and factor2.args[1] == -2:
-            #     foo = factor2.args[0]
-            #     a = foo.coeff(t, 1)
-            #     b = foo.coeff(t, 0)
-            #     if a != 0:
-            #         return const1 * const2 * f * exp(-b * 2 *pi * f / a) * sign(f) / (2 * pi)
+            # t / (a * t - j * b)
+            return DiracDelta(f) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(sf)
+        elif (expr.is_Mul and expr.args[0] == t and
+              expr.args[1].is_Pow and expr.args[1].args[1] == -1 and
+              expr.args[1].args[0].is_Add and
+              not (expr.args[1].args[0].args[1] / t).has(t) and
+              not expr.args[1].args[0].args[0].has(t)):
+            b = expr.args[1].args[0].args[0] * I
+            a = expr.args[1].args[0].args[1] / t
 
-            # Sympy incorrectly gives exp(-a * t) instead of exp(-a * t) * Heaviside(t)
-            elif other.is_Pow and other.args[1] == -1 and other.args[0].has(t):
-                foo = other.args[0]
+            # t / (j * b - a * t)
+            return DiracDelta(f) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(sf)
 
-                if (foo.is_polynomial(t) and foo.as_poly(t).is_linear and
-                        foo.is_complex):
-                    c0 = foo.coeff(t, 0)
-                    c1 = foo.coeff(t, 1)
-                    s = (2 * pi * I) / c1
-                    return const1 * s * exp(c0 * sf * s) * Heaviside(-sf)
-                elif foo.is_Function and foo.func == cosh and foo.args[0] == t:
-                    return const * pi / cosh(pi**2 * sf)
-                elif foo.is_Function and foo.func == sinh and foo.args[0] == t:
-                    return -I * const * pi * tanh(pi**2 * sf)
-            elif other.is_Function and other.func == tanh and other.args[0] == t:
-                return -I * const * pi / sinh(pi**2 * sf)
-            elif (other.is_Mul and other.args[0] == t and
-                  other.args[1].is_Pow and other.args[1].args[1] == -1 and
-                  other.args[1].args[0].is_Add and
-                  not (other.args[1].args[0].args[0] / t).has(t) and
-                  not other.args[1].args[0].args[1].has(t)):
-                a = other.args[1].args[0].args[0] / t
-                b = other.args[1].args[0].args[1] * I
+        # Have this last otherwise won't handle sgn(f) etc.
+        if expr.is_Function and expr.args[0] == t:
+            return self.function(expr, t, f)
 
-                # t / (a * t - j * b)
-                return const * (DiracDelta(sf) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(f))
-            elif (other.is_Mul and other.args[0] == t and
-                  other.args[1].is_Pow and other.args[1].args[1] == -1 and
-                  other.args[1].args[0].is_Add and
-                  not (other.args[1].args[0].args[1] / t).has(t) and
-                  not other.args[1].args[0].args[0].has(t)):
-                b = other.args[1].args[0].args[0] * I
-                a = other.args[1].args[0].args[1] / t
+        return None
 
-                # t / (j * b - a * t)
-                return const * (DiracDelta(sf) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(f))
+    def simple(self, expr, t, f):
 
-            if expr == t * DiracDelta(t, 1):
-                return const * sf / (-I * 2 * pi)
+        if isinstance(expr, AppliedUndef) and expr.args[0] == t:
+            # Handle simple functions like v(t)
+            return self.func(expr, t, f)
 
-            # Look for Dirac comb as a summation
-            if isinstance(expr, Sum):
-                args = expr.args[1]
-                var = args.args[0]
-                sexpr = expr.args[0]
-                func = sexpr.func
-                if func == DiracDelta and sexpr.has(var) and \
-                   args[1] == -oo and args[2] == oo:
-                    scale, shift = scale_shift(sexpr.args[0], var)
-                    if shift == t or shift == -t:
-                        return const * comb(f, 1 / scale) / scale
+        # Handle common expressions
+        result = self.common(expr, t, f)
+        if result is not None:
+            return result
 
-            # Apply similarity and shift theorems.
-            expr2, scale, shift = similarity_shift(expr, t)
-            if scale != 1 or shift != 0:
-                result = self.term(expr2, t, f / scale) / abs(scale)
-                if shift != 0:
-                    result *= exp(I * 2 * pi * sf / scale * shift)
-                return const * result
+        if isinstance(expr, Sum):
+            # Handle Sum
+            result = self.sum(expr, t, f)
+            if result is not None:
+                return result
 
+        return None
+
+    def single(self, expr, t, f, use_sympy=True):
+
+        result = self.simple(expr, t, f)
+        if result is not None:
+            return result
+
+        # Apply similarity and shift theorems.
+        expr2, scale, shift = similarity_shift(expr, t)
+        if scale != 1 or shift != 0:
+            result = self.simple(expr2, t, f / scale)
+
+        if result is None:
             if expr.is_Function and expr.args[0] == t:
                 # Try to handle functions such as ramp, rampstep.
                 expr2 = expand_functions(expr, t)
@@ -352,24 +344,86 @@ class FourierTransformer(BilateralForwardTransformer):
                     result = 0
                     for term in terms:
                         result += self.term(term, t, f)
-                    return result * const
 
-            # Punt and use SymPy.  Should check for t**n, t**n * exp(-a * t), etc.
-            return const * self.sympy(expr, t, sf)
+            if result is None and use_sympy:
+                # Punt and use SymPy.  Should check for t**n, t**n *
+                # exp(-a * t), etc.
+                result = self.sympy(expr, t, f / scale)
 
-        args = exps.args[0]
-        foo = args / st
-        if foo.has(t):
-            # Have exp(a * t**n), SymPy might be able to handle this
-            return const * self.sympy(expr, t, sf)
+        if result is None:
+            return None
 
-        if exps != 1 and foo.has(I):
-            if other == 1:
-                return const1 * DiracDelta(f - foo / (I * 2 * pi))
-            Q = self.term(other, t, f)
-            return const1 * Q.subs(f, (f - foo / (I * 2 * pi)))
+        if abs(scale) != 1:
+            result = result / abs(scale)
 
-        return const * self.sympy(expr, t, sf)
+        if shift != 0:
+            sf = -f if self.is_inverse else f
+            result *= exp(I * 2 * pi * sf / scale * shift)
+
+        return result
+
+    def term(self, expr, t, f):
+
+        # For an inverse transform we need the mapping
+        #
+        # t' = -f
+        # f' = t
+        #
+        # When this function is called f and t are swapped,
+        # so only f needs to be negated, except for even functions.
+
+        const, expr = factor_const(expr, t)
+        if expr == 1:
+            # Handle constant to simplify tests below
+            return self.single(expr, t, f, use_sympy=False)
+
+        if expr.has(Integral):
+            # Handle convolutions
+            result = self.integral(expr, t, f)
+            if result is not None:
+                return result * const
+
+        one = S.One
+        other = one
+        exps = one
+        factors = expr.expand().as_ordered_factors()
+
+        num = 0
+        for factor in factors:
+            # Look for exp(I * k * t)
+            foo = twiddle(factor, t)
+            if foo is not None:
+                exps *= foo
+            else:
+                other *= factor
+                num += 1
+
+        result = None
+        if num > 1 and expr.has(AppliedUndef):
+            result = self.product(other, factors, t, f)
+
+        if result is None:
+            const2, other = factor_const(other, t)
+            result = self.single(other, t, f, use_sympy=False)
+            const *= const2
+
+        if result is None and num > 1:
+            # Look for a product of functions and convert to convolution
+            result = self.product(other, factors, t, f)
+
+        if result is None:
+            result = self.sympy(other, t, f)
+
+        result = const * result
+
+        if exps != 1:
+            # Apply frequency shift theorem
+            args = exps.args[0]
+            st = -t if self.is_inverse else t
+            foo = args / st
+            result = result.subs(f, (f - foo / (I * 2 * pi)))
+
+        return result
 
     def noevaluate(self, expr, t, f):
 
