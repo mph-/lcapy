@@ -3117,12 +3117,16 @@ Note, `psinc(2, t)` is equivalent to `cos(pi * t)`.
 Dirac comb comb(t, T)
 ---------------------------------
 
-The Dirac comb `comb(t, T)` is an ininite sequence of Dirac deltas, spaced by `T`.  It is defined as
+The Dirac comb `comb(t, T)` is an infinite sequence of Dirac deltas, spaced by `T`.  It is defined as
 
 .. math::
-   comb(t, T) = \sum_{m=-\infty}^{\infty} \delta(t - m T)
+    \mathop{\mathrm{comb}}(t, T) = \sum_{m=-\infty}^{\infty} \delta(t - m T)
 
-This is the ideal sampling function.
+This is the ideal sampling function.   It's Fourier transform is also a Dirac comb:
+
+.. math::
+
+    \mathop{\mathrm{comb}}(t, T) \leftrightarrow  \frac{1}{T} \mathop{\mathrm{comb}}\left(f, \frac{1}{T}\right)
 
 
 Discrete-time unit step u[n]
