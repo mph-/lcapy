@@ -18,6 +18,9 @@ def factor_const(expr, var):
 
     """
 
+    # Convert exp(I*(2*pi*t + 3)) to exp(3*I)*exp(2*I*pi*t)
+    expr = expr.expand()
+
     # Perhaps use expr.as_coeff_Mul() ?
 
     if expr.is_polynomial():
@@ -320,7 +323,11 @@ def similarity_shift(expr, var):
     if fail or scale is None:
         return expr, 1, 0
 
+    # This fails if have DiracDelta since the DiracDelta
+    # gets evaluated.
     expr2 = expr.replace(var * scale + shift, var)
+
+    # expr2 = expr.subs((var + shift) / scale, var).simplify()
 
     return expr2, scale, shift
 
@@ -347,3 +354,22 @@ def expand_functions(expr, var):
         expr += expand_functions(term, var)
 
     return const * expr
+
+
+def twiddle(expr, var):
+
+    if not expr.is_Function or not expr.func == sym.exp:
+        return None
+
+    arg = expr.args[0]
+    if not arg.has(sym.I):
+        return None
+
+    if not arg.has(var):
+        return None
+
+    foo = arg / var
+    if foo.has(var):
+        return None
+
+    return expr
