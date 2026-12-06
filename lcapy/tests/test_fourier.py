@@ -22,7 +22,7 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual((f * 0 + 1).IFT(), DiracDelta(t), "1")
         self.assertEqual((f * 0 + 10).IFT(), 10 * DiracDelta(t), "0")
-        self.assertEqual(f.IFT(), DiracDelta(t, 1) * j / (2 * pi) , "f")
+        self.assertEqual(f.IFT(), DiracDelta(t, 1) / (j * 2 * pi) , "f")
         self.assertEqual(FourierDomainExpression('V(f)').IFT(),
                          TimeDomainExpression('v(t)'), "V(f)")
         self.assertEqual(FourierDomainExpression('10 * V(f)').IFT(),
@@ -39,7 +39,7 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual((t * 0 + 1).FT().IFT(), 1)
 
         # t
-        self.assertEqual(t.FT(), j * DiracDelta(f, 1) / (2 * pi))
+        self.assertEqual(t.FT(), DiracDelta(f, 1) / (j * 2 * pi))
         self.assertEqual(t.FT().IFT(), t)
 
         # t**2
