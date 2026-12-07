@@ -22,7 +22,7 @@ Copyright 2016--2026 Michael Hayes, UCECE
 from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
 from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
-from sympy import fourier_transform as sympy_fourier_transform, Function
+from sympy import fourier_transform as sympy_fourier_transform, Function, Derivative
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
@@ -149,6 +149,14 @@ class FourierTransformer(BilateralForwardTransformer):
 
         if len(factors) == 1:
             self.error('Internal error: single factor')
+
+        # t * x(t)
+        if len(factors) == 2 and factors[0] == t:
+            result = self.term(factors[1], t, f)
+            result = Derivative(result, f) * j / (2 * pi)
+            if self.is_inverse:
+                result = -result
+            return result
 
         result = self.term(factors[0], t, f)
 
@@ -316,13 +324,20 @@ class FourierTransformer(BilateralForwardTransformer):
         if result is not None:
             return result
 
+        # Handle sums
         if isinstance(expr, Sum):
-            # Handle Sum
             result = self.sum(expr, t, f)
             if result is not None:
                 return result
 
-        return None
+        # Handle derivatives
+        if isinstance(expr, Derivative) and expr.args[1][0] == t:
+            result = self.simple(expr.args[0], t, f)
+            if result is not None:
+                sf = -f if self.is_inverse else f
+                n = expr.args[1][1]
+                result = result * (j * 2 * pi * sf)**n
+                return result
 
     def single(self, expr, t, f, use_sympy=True):
 
@@ -378,7 +393,7 @@ class FourierTransformer(BilateralForwardTransformer):
             return self.single(expr, t, f, use_sympy=False)
 
         if expr.has(Integral):
-            # Handle convolutions
+            # Handle convolution integrals
             result = self.integral(expr, t, f)
             if result is not None:
                 return result * const

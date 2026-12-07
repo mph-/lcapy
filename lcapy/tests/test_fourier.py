@@ -125,3 +125,31 @@ class LcapyTester(unittest.TestCase):
         A = a(f)
         self.assertEqual(A, expr('3 * X(f) * Y(f)'), "3 * X * Y")
         # self.assertEqual(A(t), a, "a(f)(t)")
+
+    def test_fourier_derivative(self):
+
+        x = expr('x(t)')
+        xd = x.diff(t)
+        xdd = xd.diff(t)
+        self.assertEqual(xd(f), expr('X(f)') * j * 2 * pi * f,
+                         "Derivative(x(t), t)")
+        self.assertEqual(xdd(f), expr('X(f)') * (j * 2 * pi * f)**2,
+                         "Derivative(Derivative(x(t), t), t)")
+
+        self.assertEqual((x * t)(f), expr('X(f)').diff(f) * j / (2 * pi),
+                         'x(t) * t')
+        self.assertEqual((x * t)(f)(t), x * t, 'x(t) * t')
+
+    def test_inverse_fourier_derivative(self):
+
+        X = expr('X(f)')
+        Xd = X.diff(f)
+        Xdd = Xd.diff(f)
+        self.assertEqual(Xd(t), expr('x(t)') * (-j * 2 * pi * t),
+                         "Derivative(X(f), f)")
+        self.assertEqual(Xdd(t), expr('x(t)') * (-j * 2 * pi * t)**2,
+                         "Derivative(Derivative(X(f), f), f)")
+
+        self.assertEqual((X * f)(t), expr('x(t)').diff(t) * -j / (2 * pi),
+                         'X(f) * f')
+        self.assertEqual((X * f)(t)(f), X * f, 'X(f) * f')
