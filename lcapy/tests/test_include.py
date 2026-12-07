@@ -1,0 +1,75 @@
+import pytest
+from sympy import Rational
+
+from lcapy import Circuit
+
+
+FILENAMES = (
+    ('subnet', 'sub.sch'),
+    ('dir with spaces', 'sub.sch'),
+    ('dir with spaces', 'sub file.sch'),
+    ('subnet', 'sub as file.sch'),
+)
+
+
+def write_subnet(tmp_path, directory, filename):
+    path = tmp_path / directory / filename
+    path.parent.mkdir(exist_ok=True)
+    path.write_text('R1 1 2 5\n')
+    return path
+
+
+@pytest.mark.parametrize('directory, filename', FILENAMES)
+def test_include_without_namespace(tmp_path, directory, filename):
+    path = write_subnet(tmp_path, directory, filename)
+
+    cct = Circuit('.include %s\nW 2 0\nV1 1 0 3\n' % path)
+
+    assert 'R1' in cct.elements
+    assert cct.R1.I.dc.expr == Rational(3, 5)
+
+
+@pytest.mark.parametrize('directory, filename', FILENAMES)
+def test_include_with_namespace(tmp_path, directory, filename):
+    path = write_subnet(tmp_path, directory, filename)
+
+    cct = Circuit('.include %s as s1\nW s1.2 0\nV1 s1.1 0 3\n' % path)
+
+    assert list(cct.subnetlists) == ['s1']
+    assert 's1.R1' in cct.elements
+    assert 'R1' not in cct.elements
+    assert cct.s1.R1.I.dc.expr == Rational(3, 5)
+
+
+def test_include_twice_with_distinct_namespaces(tmp_path):
+    path = write_subnet(tmp_path, 'dir with spaces', 'sub.sch')
+
+    cct = Circuit('.include %s as s1\n.include %s as s2\n'
+                  'W s1.2 s2.1\nW s2.2 0\nV1 s1.1 0 3\n' % (path, path))
+
+    assert 's1.R1' in cct.elements
+    assert 's2.R1' in cct.elements
+    assert cct.s1.R1.I.dc.expr == Rational(3, 10)
+    assert cct.s2.R1.I.dc.expr == Rational(3, 10)
+
+
+@pytest.mark.parametrize('directory', ('subnet', 'dir with spaces'))
+def test_include_relative_to_including_file(tmp_path, directory):
+    write_subnet(tmp_path, directory, 'sub.sch')
+    main = tmp_path / directory / 'main.sch'
+    main.write_text('.include sub.sch\nW 2 0\nV1 1 0 3\n')
+
+    cct = Circuit(str(main))
+
+    assert 'R1' in cct.elements
+
+
+@pytest.mark.parametrize('line', ('.include', '.include   '))
+def test_include_requires_filename(line):
+    with pytest.raises(ValueError, match='Expecting include filename'):
+        Circuit('%s\nR1 1 0 1\n' % line)
+
+
+def test_include_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        Circuit('.include %s\nR1 1 0 1\n' % (tmp_path / 'missing.sch'))
