@@ -38,28 +38,21 @@ class NetfileMixin(object):
 
         from re import match
 
-        pattern = r'(\.include)\s+(.+?)\s+(as)\s+(\w+)'
+        pattern = r'\.include\s+(.+?)(?:\s+as\s+(\w+))?\s*$'
         matches = match(pattern, string)
-        if matches:
-            parts = list(matches.groups())
-        else:
+        if not matches:
             raise ValueError('Expecting include filename in %s' % string)
 
-        filename = parts[1]
-        if len(parts) == 2:
+        filename, name = matches.groups()
+        if name is None:
             return self._netfile_add(filename, self.namespace)
 
-        if len(parts) != 4 and parts[2] != 'as':
-            raise ValueError(
-                'Expecting include filename as name in %s' % string)
-
-        name = parts[3]
         namespace = self.namespace
         self.namespace = name + '.' + namespace
         if name in self.subnetlists:
             warn('Overriding subnetlist %s with %s for %s' %
-                 (self.subnetlists[name], parts[1], name))
-        self.subnetlists[name] = parts[1]
+                 (self.subnetlists[name], filename, name))
+        self.subnetlists[name] = filename
         ret = self._netfile_add(filename, self.namespace)
         self.namespace = namespace
         return ret
@@ -82,7 +75,7 @@ class NetfileMixin(object):
 
         if string == '':
             pass
-        elif string[0:9] == '.include ':
+        elif string[0:8] == '.include':
             self._include(string)
             return None
         elif string[0:4] == '.pdb':
