@@ -153,3 +153,15 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual((X * f)(t), expr('x(t)').diff(t) * -j / (2 * pi),
                          'X(f) * f')
         self.assertEqual((X * f)(t)(f), X * f, 'X(f) * f')
+
+    def test_fourier_conjugate(self):
+
+        x = expr('x(t)')
+        self.assertEqual(conjugate(x)(f), conjugate(expr('X(-f)')),
+                         "conjugate(x(t))")
+
+    def test_inverse_fourier_conjugate(self):
+
+        X = expr('X(f)')
+        self.assertEqual(conjugate(X)(t), conjugate(expr('x(-t)')),
+                         "conjugate(X(f))")

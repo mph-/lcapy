@@ -22,7 +22,8 @@ Copyright 2016--2026 Michael Hayes, UCECE
 from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
 from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
-from sympy import fourier_transform as sympy_fourier_transform, Function, Derivative
+from sympy import fourier_transform as sympy_fourier_transform, Function
+from sympy import conjugate, Derivative
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
@@ -306,6 +307,10 @@ class FourierTransformer(BilateralForwardTransformer):
 
             # t / (j * b - a * t)
             return DiracDelta(f) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(sf)
+        elif expr.is_Function and expr.func == conjugate:
+            result1 = self.term(expr.args[0], t, -f)
+            result2 = conjugate(result1)
+            return result2
 
         # Have this last otherwise won't handle sgn(f) etc.
         if expr.is_Function and expr.args[0] == t:

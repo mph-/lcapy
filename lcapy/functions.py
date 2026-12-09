@@ -39,11 +39,11 @@ from .extrafunctions import comb as comb1
 
 class Function(object):
 
-    def __init__(self, arg):
+    def __init__(self, arg, **kwargs):
 
         if isinstance(arg, str):
             # Handled AppliedUndef
-            arg = sym.Function(arg)
+            arg = sym.Function(arg, **kwargs)
         self.expr = arg
 
     def __repr__(self):

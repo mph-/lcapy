@@ -2687,7 +2687,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         return self.__class__(rest), self.__class__(deltaexpr)
 
-    def simplify(self, force=False, **kwargs):
+    def simplify(self, force=False, replace_undefs=False, **kwargs):
         """Simplify expression.
 
         This throws the kitchen sink at the problem but can be slow.
@@ -2696,17 +2696,25 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         has no effect.  Use `expr.simplify().simplify(force=True)` to
         force a second round of simplification.
 
-        See also simplify_terms and simplify_factors."""
+        If replace_undefs is True then undefined functions are
+        replaced with symbols to improve simplifications.  After
+        simplification, the symbols are replaced with the undefined
+        functions.  For example, `v(t)` is replaced with `v`.  Use
+        with caution.
+        
+        See also simplify_terms and simplify_factors.
+
+        """
 
         if not force and hasattr(self, '_simplified'):
             return self
 
-        if self.has(AppliedUndef) and not \
+        if replace_undefs and self.has(AppliedUndef) and not \
            (self.has(sym.Integral) or self.has(sym.Derivative)):
-            # This might be dodgy...  It replaces v(t) with v to help
+            # This can be dodgy...  It replaces v(t) with v to help
             # simplification and then replaces v with v(t) at the end.
             # It cannot be used for Integral or Derivative since
-            # the dependence is lost.
+            # the dependence is lost.  Similarly, canonical(X(f)) -> X(f)
 
             new, defs = self.remove_undefs(return_mappings=True)
             ret = new.simplify(**kwargs).subs(defs)

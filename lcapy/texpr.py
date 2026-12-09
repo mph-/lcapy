@@ -154,12 +154,19 @@ class TimeDomainExpression(TimeDomain, Expr):
                 'Time-domain expression has %s.  Substitute with another symbol, say %s0' % (var, var))
 
         assumptions = self.assumptions.merge_and_infer(self, **assumptions)
-        result = fourier_transform(
+        sresult = fourier_transform(
             self.expr, self.var, fsym, evaluate=evaluate)
-        result = self.change(result, domain='fourier',
+
+        sresult = sresult.expand(diracdelta=True, wrt=fsym)
+
+        result = self.change(sresult, domain='fourier',
                              units_scale=uu.s, **assumptions)
-        result = result(var)
-        result = result.expand(diracdelta=True, wrt=var)
+
+        # Change variable
+        if var.sympy != fsym:
+            result = result(var)
+
+        # This has a lot of overhead, is it worthwhile?
         result = result.simplify()
         return result
 
