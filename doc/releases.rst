@@ -2,10 +2,62 @@
 Release notes
 =============
 
-V1.26
+V1.27
 =====
 
+- Adds Fourier transform for complex conjugates
+
+- Adds Fourier transform for derivatives
+
+- Improves Fourier transform for convolutions
+
+- Improves Fourier transforms using similarity theorem
+
+- Improves parsing of include as
+
+- Adds Dirac comb
+
+- Improves security of symbolic evaluation
+
+- Replaces imghdr so Lcapy runs on Python 3.13
+
+- Fixes initial conditions when converting to s-model
+
+- Adds heuristic to avoid calling simplify on complicated poles
+
+- Improves loop analysis
+
+- Fixes parallel edge detection for graph analysis
+
+- Handles Equation in expr
+
+- Adds solve() method for Equation
+
+- Adds noisyopamp netlist component
+
+- Fixes decomposition of AC components
+
+- Adds bulksource attribute for transistors
+
+- Fixes startlabels with labelled wires
+
+- Fixes discrete-time statespace
+
+- Fixes LT() and ZT() methods for matrices
+
+- Adds three and four winding transformers
+
+- Adds turns attribute for transformers
+
+- Adds core shape for transformers
+
+- Adds t0 symbol
+
 - Note, after this release, the current source direction will reverse to match SPICE
+
+
+V1.26
+=====
 
 - Fixes expansion of fully differential amplifiers and instrumentation amplifiers
 
@@ -24,7 +76,6 @@ V1.26
 - Fixes checking of unconnected components
 
 - Adds DTFT for `rect((n / N) - 0.5)`
-
 
 
 
