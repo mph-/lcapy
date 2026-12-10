@@ -36,7 +36,8 @@ cover: lcapy/*.py
 	coverage html
 
 .PHONY: doc
-release: doc push
+# release: doc push
+release: push
 	cd /tmp; rm -rf lcapy; git clone git@github.com:mph-/lcapy.git; cd lcapy; make test; make upload
 
 .PHONY: release-test
