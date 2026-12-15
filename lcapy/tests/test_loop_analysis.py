@@ -28,6 +28,7 @@ class LcapyTester(unittest.TestCase):
         eq = la_eqs[key]
 
         self.assertEqual(len(loops), 1, 'num loops')
+        self.assertEqual(la.num_loops, 1, 'num loops')
 
         loop = loops[0]
 
