@@ -1208,3 +1208,23 @@ V2 3 0 ac
 """)
 
         self.assertEqual(cct._analysis_kind(), 'time', 'time')
+
+    def test_annotate_deprecated(self):
+        """Check the deprecated annotate_voltage and annotate_current"""
+
+        cct = Circuit("""
+V1 1 0 dc 1; down
+R1 1 2 1; right
+R2 2 0_2 1; down
+W 0 0_2; right
+""")
+
+        with self.assertWarns(Warning):
+            new = cct.annotate_voltage(['R1'])
+        self.assertEqual(str(new), str(cct.annotate_voltages(['R1'])),
+                         "annotate_voltage")
+
+        with self.assertWarns(Warning):
+            new = cct.annotate_current(['R1'])
+        self.assertEqual(str(new), str(cct.annotate_currents(['R1'])),
+                         "annotate_current")

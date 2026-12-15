@@ -422,3 +422,17 @@ C1 5 6; down=1.5
         Vgain = expr('1 / (C1 * R1 * s + 1)')
 
         self.assertEqual(Vgain, Vgain1, 'voltage gain')
+
+    def test_ZMatrix_Lsection(self):
+        """Check ZMatrix.Lsection"""
+
+        from lcapy.twoport import ZMatrix
+
+        Z1 = impedance('Z1')
+        Z2 = impedance('Z2')
+        Z = ZMatrix.Lsection(Z1, Z2)
+
+        self.assertEqual(Z, ZMatrix(((Z1 + Z2, Z2), (Z2, Z2))),
+                         "ZMatrix.Lsection incorrect.")
+        self.assertEqual(Z, ZMatrix.Tsection(Z1, Z2, 0),
+                         "ZMatrix.Lsection not a Tsection with Z3=0.")

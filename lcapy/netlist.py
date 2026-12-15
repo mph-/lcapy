@@ -520,8 +520,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
             deprecated_since_version="1.0",
             issue=61
         ).warn()
-        return self.annotate_voltages(cpts, domainvar=domainvar,
-                                      pos=pos, evalf=True, num_digits=3)
+        return self.annotate_voltages(cpts, domainvar=domainvar, pos=pos)
 
     def annotate_current(self, cpts, domainvar=None, flow=False, pos=''):
         LcapyDeprecationWarning(
@@ -531,7 +530,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
             issue=61
         ).warn()
         return self.annotate_currents(cpts, domainvar=domainvar, flow=flow,
-                                      pos=pos, evalf=True, num_digits=3)
+                                      pos=pos)
 
     def apply_test_current_source(self, Np, Nm=None):
         """This copies the netlist, kills all the sources, and applies a Dirac

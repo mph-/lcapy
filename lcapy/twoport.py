@@ -1538,7 +1538,7 @@ class ZMatrix(TwoPortMatrix):
 
     @classmethod
     def Lsection(cls, Z1, Z2):
-        return cls.Tsection(Z1 + Z2, Z2, Z2, Z2)
+        return cls.Tsection(Z1, Z2, 0)
 
     @classmethod
     def Tsection(cls, Z1, Z2, Z3):
