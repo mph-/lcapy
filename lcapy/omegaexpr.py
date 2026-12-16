@@ -1,7 +1,7 @@
 """This module provides the AngularFourierDomainExpression class to
 represent omega-domain (angular frequency Fourier domain) expressions.
 
-Copyright 2014--2024 Michael Hayes, UCECE
+Copyright 2014--2026 Michael Hayes, UCECE
 
 """
 
@@ -64,6 +64,11 @@ class AngularFourierDomainExpression(AngularFourierDomain, Expr):
         result = inverse_fourier_transform(expr.sympy, fsym, tsym)
 
         return self.change(result, 'time', units_scale=uu.Hz, **assumptions)
+
+    def IFT(self, evaluate=True, **assumptions):
+        """Convert to time domain.  This is an alias for inverse_fourier."""
+
+        return self.inverse_fourier(evaluate=evaluate, **assumptions)
 
     def time(self, **assumptions):
         """Alias for inverse_fourier."""

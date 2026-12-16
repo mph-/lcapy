@@ -57,7 +57,7 @@ class LabelMaker:
         if len(cpt.args):
 
             # TODO, extend for mechanical and acoustical components.
-            units_map = {'V': 'V', 'I': 'A', 'R': '$\Omega$',
+            units_map = {'V': 'V', 'I': 'A', 'R': r'$\Omega$',
                          'C': 'F', 'L': 'H'}
 
             expr = value_parser(cpt.args[0])
@@ -67,12 +67,8 @@ class LabelMaker:
                 value_label = self._format_expr(expr)
             elif cpt.classname in ('Vs', 'Is'):
                 value_label = self._format_expr(expr)
-            elif cpt.classname == 'TF':
-                expr = sym.sympify(expr)
-                if expr.is_Pow and expr.args[1] == -1:
-                    value_label = '%s:1' % (1 / expr)
-                else:
-                    value_label = '1:%s' % expr
+            elif cpt.classname in ('TF', 'TFscs', 'TFscss', 'TFsscss', 'TFtap'):
+                value_label = None
             elif cpt.type in ('F', 'H') and len(cpt.args) > 1:
                 # This is hard to give a reasonable label since the
                 # control current is specified by a voltage source.

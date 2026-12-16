@@ -239,7 +239,7 @@ Two port networks
 .. literalinclude:: examples/schematics/TPA.sch
 
 .. image:: examples/schematics/TPA.png
-   :width: 8.4cm
+   :width: 8.9cm
         
 
 `TPB.sch <https://github.com/mph-/lcapy/tree/master/doc/examples/schematics/TPB.sch>`_
@@ -255,7 +255,7 @@ Two port networks
 .. literalinclude:: examples/schematics/TPG.sch
 
 .. image:: examples/schematics/TPG.png
-   :width: 8.9cm
+   :width: 9.3cm
         
 
 `TPH.sch <https://github.com/mph-/lcapy/tree/master/doc/examples/schematics/TPH.sch>`_
@@ -271,7 +271,7 @@ Two port networks
 .. literalinclude:: examples/schematics/TPY.sch
 
 .. image:: examples/schematics/TPY.png
-   :width: 7.4cm
+   :width: 7.9cm
         
 
 `TPZ.sch <https://github.com/mph-/lcapy/tree/master/doc/examples/schematics/TPZ.sch>`_
@@ -303,7 +303,7 @@ Two port networks
 .. literalinclude:: examples/schematics/pisection.sch
 
 .. image:: examples/schematics/pisection.png
-   :width: 5.4cm
+   :width: 6.4cm
         
 
 `tsection.sch <https://github.com/mph-/lcapy/tree/master/doc/examples/schematics/tsection.sch>`_
@@ -474,7 +474,7 @@ Components
 .. literalinclude:: examples/schematics/grounds.sch
 
 .. image:: examples/schematics/grounds.png
-   :width: 12.9cm
+   :width: 13.4cm
         
 
 `GY1.sch <https://github.com/mph-/lcapy/tree/master/doc/examples/schematics/GY1.sch>`_

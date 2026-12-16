@@ -41,17 +41,12 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
     """
 
     def __init__(self, filename=None, context=None,
-                 allow_anon=False, kind='super'):
+                 allow_anon=False, kind='unknown'):
 
-        super(Netlist, self).__init__(filename, context, allow_anon=allow_anon)
+        super(Netlist, self).__init__(filename, context, allow_anon=allow_anon,
+                                      kind=kind)
         self._invalidate()
-        self.kind = kind
         self.solver_method = rcParams['sympy.solver']
-
-    @property
-    def _time_kind(self):
-
-        return self.kind in ('super', 'time', 't')
 
     def _analysis_groups(self):
         """Return dictionary of independent source groups keyed by domain.
@@ -96,11 +91,13 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
             # Put all the sources except noise sources into 'time' group
             groups = self.independent_source_groups(True)
-            newgroups = {'time': []}
+            newgroups = {}
             for key, sources in groups.items():
                 if isinstance(key, str) and key[0] == 'n':
                     newgroups[key] = sources
                 else:
+                    if 'time' not in newgroups:
+                        newgroups['time'] = []
                     newgroups['time'] += sources
             return newgroups
 
@@ -460,7 +457,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
                                label_voltages=False, eng_format=True,
                                evalf=True, num_digits=3,
                                show_units=True, anchor='south west'):
-        """Create a new netlist with the node voltages annotated.  This is
+        r"""Create a new netlist with the node voltages annotated.  This is
         useful for drawing a schematic with the node voltages shown.
         For example,
 
@@ -546,10 +543,15 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
         node is connected to ground.  The new netlist is returned."""
 
         Np, Nm = self._parse_node_args2(Np, Nm)
-        Np, Nm = self._check_nodes(Np, Nm)
+
+        # To handle TR and SP components need to expand
+        # components to ensure a '0' node.
+        new = self.expand()
+
+        Np, Nm = new._check_nodes(Np, Nm)
 
         # Kill the independent sources
-        new = self.kill()
+        new = new.kill()
         new._add_ground(Nm)
         new._add_test_current_source(Np, Nm)
         return new
@@ -563,9 +565,13 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
         returned."""
 
         Np, Nm = self._parse_node_args2(Np, Nm)
-        Np, Nm = self._check_nodes(Np, Nm)
 
-        new = self.copy()
+        # To handle TR and SP components need to expand
+        # components to ensure a '0' node.
+        new = self.expand()
+
+        Np, Nm = new._check_nodes(Np, Nm)
+
         for name in self.across_nodes(Np, Nm):
             if self[name].is_voltage_source:
                 warn('Removing voltage source %s across input nodes %s, %s' %
@@ -642,18 +648,19 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
     def expand(self, depth=None):
         """Expand the netlist, replacing complicated components with simpler
-        components."""
+        components.  `depth` sets the recursion depth.  By default the netlist
+        is expanded until no further expansion is possible."""
 
         if depth is None:
             depth = 100
 
         old = self
         for i in range(depth):
-            if len(old.components.opamps) == 0:
+            if not old.has_expand:
                 return old
 
             # Need to iterate to handle FDA and INA.  These get
-            # converted to opamps.
+            # converted to opamps and then to VCVS.
 
             new = old._new()
 
@@ -673,14 +680,14 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
         """
 
-        lap =  self.select('laplace')
+        lap = self.select('laplace')
         if self.is_causal or not ics or self.reactances == []:
             return lap
 
         # Calculate initial conditions
         dc = self.dc()
 
-        new = self._new()
+        new = self._new(kind='laplace')
 
         for cpt in self._elements.values():
             if cpt.is_inductor:
@@ -729,11 +736,11 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
         """
         return self.transient().time()
 
-    def _new(self):
+    def _new(self, kind='unknown'):
 
         # TODO.  Copy or share?
         context = self.context
-        return self.__class__(context=context, kind=self.kind)
+        return self.__class__(context=context, kind=kind)
 
     def prune(self, name):
         """Prune specified element by name or elements specified in list.
@@ -945,8 +952,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
         """
 
-        new = self._new()
-        new.kind = kind
+        new = self._new(kind)
 
         for cpt in self._elements.values():
             net = cpt._select(kind)

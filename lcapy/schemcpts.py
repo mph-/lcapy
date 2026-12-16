@@ -31,6 +31,7 @@ from .schematics.components.opamp import Eopamp, Efdopamp, Einamp, Eamp
 from .schematics.components.opamp import Uopamp, Ufdopamp, Uinamp, Uisoamp
 from .schematics.components.adc import Uadc
 from .schematics.components.dac import Udac
+from .schematics.components.transformer import Transformer, TFtap, TFp1s1, TFp1s2, TFp2s2, K
 
 
 module = sys.modules[__name__]
@@ -63,11 +64,10 @@ module = sys.modules[__name__]
 # Lcapy uses this information to position the second node with respect
 # to the first.   Circuitikz then infers the rotation.
 
-# `node_names` is a list of the node names specified for each component.
-# For example, given `R1 1 2` the node_names for R1 are ['1', '2]
-# '
-# `required_node_names` is a list comprising a subset of node_names,
-# ignoring the nodes that are not drawn, say the ground node for an opamp.
+# `explicit_node_names` is a list of the node names specified for
+# each component.  For example, given `R1 1 2` the node_names for R1
+# are ['1', '2]
+# Nodes that are not drawn, say the ground node for an opamp are pruned.
 #
 # `auxiliary_node_names` is a list of node names for each component used
 # to draw the component.
@@ -80,7 +80,7 @@ module = sys.modules[__name__]
 # schematic attributes.  For example, given `R1 1 2; .p.l=foo` the
 # list is ['.p'].  CHECKME
 #
-# `all_node_names` is the union of required_node_names,
+# `all_node_names` is the union of explicit_node_names,
 # auxiliary_node_names, pin_node_names, and attribute_node_names
 #
 # `relative_node_names` is a list of node names defined in a component
@@ -223,18 +223,9 @@ class BJT(Transistor):
 
     node_pinnames = ('c', 'b', 'e')
     aliases = {'emitter': 'e', 'base': 'b', 'collector': 'c'}
-    normal_pins = {'e': ('lx', 0.55, 0),
-                   'b': ('lx', 0, 0.5),
-                   'c': ('lx', 0.55, 1)}
-    mirror_pins = {'e': ('lx', 0.55, 1),
-                   'b': ('lx', 0, 0.5),
-                   'c': ('lx', 0.55, 0)}
-    invert_pins = {'e': ('lx', 0, 0),
-                   'b': ('lx', 0.55, 0.5),
-                   'c': ('lx', 0, 1)}
-    mirror_invert_pins = {'e': ('lx', 0, 1),
-                          'b': ('lx', 0.55, 0.5),
-                          'c': ('lx', 0, 0)}
+    pins = {'e': ('lx', 0.275, -0.5),
+            'b': ('lx', -0.275, 0),
+            'c': ('lx', 0.275, 0.5)}
     kinds = {'npn': 'npn',
              'pnp': 'pnp',
              'bodydiode': '-bodydiode',
@@ -253,18 +244,9 @@ class JFET(Transistor):
 
     node_pinnames = ('d', 'g', 's')
     aliases = {'drain': 'd', 'gate': 'g', 'source': 's'}
-    normal_pins = {'d': ('lx', 0.55, 1),
-                   'g': ('lx', 0, 0.335),
-                   's': ('lx', 0.55, 0)}
-    mirror_pins = {'d': ('lx', 0.55, 0),
-                   'g': ('lx', 0, 0.645),
-                   's': ('lx', 0.55, 1)}
-    invert_pins = {'d': ('lx', 0, 1),
-                   'g': ('lx', 0.55, 0.335),
-                   's': ('lx', 0, 0)}
-    mirror_invert_pins = {'d': ('lx', 0, 0),
-                          'g': ('lx', 0.55, 0.645),
-                          's': ('lx', 0, 1)}
+    pins = {'d': ('lx', 0.275, 0.5),
+            'g': ('lx', -0.275, -0.165),
+            's': ('lx', 0.275, -0.5)}
 
 
 class MOSFET(Transistor):
@@ -272,30 +254,12 @@ class MOSFET(Transistor):
 
     node_pinnames = ('d', 'g', 's')
     aliases = {'drain': 'd', 'gate': 'g', 'source': 's'}
-    normal_pins = {'d': ('lx', 0.55, 1),
-                   'g': ('lx', 0, 0.5),
-                   's': ('lx', 0.55, 0)}
-    mirror_pins = {'d': ('lx', 0.55, 0),
-                   'g': ('lx', 0, 0.5),
-                   's': ('lx', 0.55, 1)}
-    invert_pins = {'d': ('lx', 0, 1),
-                   'g': ('lx', 0.55, 0.5),
-                   's': ('lx', 0, 0)}
-    mirror_invert_pins = {'d': ('lx', 0, 0),
-                          'g': ('lx', 0.55, 0.5),
-                          's': ('lx', 0, 1)}
-    normal_pins2 = {'d': ('lx', 0.55, 1),
-                    'g': ('lx', 0, 0.355),
-                    's': ('lx', 0.55, 0)}
-    mirror_pins2 = {'d': ('lx', 0.55, 0),
-                    'g': ('lx', 0, 0.645),
-                    's': ('lx', 0.55, 1)}
-    invert_pins2 = {'d': ('lx', 0, 1),
-                    'g': ('lx', 0.55, 0.335),
-                    's': ('lx', 0, 0)}
-    mirror_invert_pins2 = {'d': ('lx', 0, 0),
-                           'g': ('lx', 0.55, 0.645),
-                           's': ('lx', 0, 1)}
+    pins = {'d': ('lx', 0.275, 0.5),
+            'g': ('lx', -0.275, 0),
+            's': ('lx', 0.275, -0.5)}
+    pins2 = {'d': ('lx', 0.275, 0.5),
+             'g': ('lx', -0.275, -0.145),
+             's': ('lx', 0.275, -0.5)}
     kinds = {'nmos': 'nmos', 'pmos': 'pmos',
              'nmosd': 'nmosd', 'pmosd': 'pmosd',
              'nfet': 'nfet', 'pfet': 'pfet',
@@ -324,7 +288,7 @@ class MT(Bipole):
         if not self.check():
             return ''
 
-        n1, n2 = self.nodes
+        n1, n2 = self.nodes[0:2]
         centre = (n1.pos + n2.pos) * 0.5
 
         s = r'  \draw (%s) node[elmech, %s, rotate=%d] (%s) {};''\n' % (
@@ -343,16 +307,17 @@ class MX(FixedCpt):
     can_scale = True
 
     node_pinnames = ('in1', 'in2', 'out')
-    pins = {'in1': ('lx', 0.25, 0.25),
-            'in2': ('lx', -0.25, 0.25),
-            'out': ('rx', 0, 0)}
+    pins = {'in1': ('lx', 0.25, 0),
+            'in2': ('lx', -0.25, 0),
+            'out': ('rx', 0, -0.25)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
     def draw(self, **kwargs):
 
         if not self.check():
             return ''
 
-        n1, n2, n3 = self.nodes
+        n1, n2, n3 = self.nodes[0:3]
         centre = (n1.pos + n2.pos) * 0.5
         q = self.tf(centre, ((0, 0.35)))
 
@@ -370,26 +335,18 @@ class SP(FixedCpt):
     can_mirror = True
 
     node_pinnames = ('in1', 'in2', 'out', 'in3')
-    normal_pins = {'in1': ('lx', -0.25, 0),
-                   'in2': ('bx', 0, -0.25),
-                   'out': ('rx', 0.25, 0),
-                   'in3': ('tx', 0, 0.25)}
-    mirror_pins = {'in1': ('lx', -0.25, 0),
-                   'in2': ('tx', 0, 0.25),
-                   'out': ('rx', 0.25, 0),
-                   'in3': ('bx', 0, -0.25)}
-
-    @property
-    def pins(self):
-        """Return the pin names for the current node"""
-        return self.mirror_pins if self.mirror else self.normal_pins
+    pins = {'in1': ('lx', -0.25, 0),
+            'in2': ('bx', 0, -0.25),
+            'out': ('rx', 0.25, 0),
+            'in3': ('tx', 0, 0.25)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
     def draw(self, **kwargs):
         """Draw the summing point"""
         if not self.check():
             return ''
 
-        n = self.nodes
+        n = self.nodes[0:4]
         centre = (n[0].pos + n[2].pos) * 0.5
         q = self.tf(centre, ((0.3, 0.3), (-0.125, 0), (0, -0.125),
                              (0, 0.125), (0, 0.125)))
@@ -416,17 +373,10 @@ class SP3(SP):
     """Summing point"""
 
     node_pinnames = ('in1', 'in2', 'out')
-    normal_pins = {'in1': ('lx', -0.25, 0),
-                   'in2': ('bx', 0, -0.25),
-                   'out': ('rx', 0.25, 0)}
-    mirror_pins = {'in1': ('lx', -0.25, 0),
-                   'in2': ('tx', 0, 0.25),
-                   'out': ('rx', 0.25, 0)}
-
-    @property
-    def pins(self):
-        """Return the pin names for the current node"""
-        return self.mirror_pins if self.mirror else self.normal_pins
+    pins = {'in1': ('lx', -0.25, 0),
+            'in2': ('bx', 0, -0.25),
+            'out': ('rx', 0.25, 0)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
 
 class SPpp(SP3):
@@ -475,20 +425,21 @@ class TL(StretchyCpt):
             'in2': ('lx', 0, 0),
             'out1': ('rx', w, 0.5),
             'out2': ('rx', w, 0)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
     @property
     def drawn_nodes(self):
 
         if self.nowires:
             return self.nodes[0:1]
-        return self.nodes
+        return self.nodes[0:-1]
 
     def draw(self, **kwargs):
 
         if not self.check():
             return ''
 
-        n1, n2, n3, n4 = self.nodes
+        n1, n2, n3, n4 = self.nodes[0:4]
         centre = (n1.pos + n3.pos) * 0.5 + Pos(1 - self.w, 0)
 
         q = self.xtf(centre, ((0.23, 0),
@@ -516,156 +467,14 @@ class TL(StretchyCpt):
         return s
 
 
-class TF1(FixedCpt):
-    """Transformer"""
-
-    can_scale = True
-    w = 0.8
-    default_aspect = w
-    node_pinnames = ('s+', 's-', 'p+', 'p-')
-    pins = {'s+': ('rx', w, 1),
-            's-': ('rx', w, 0),
-            'p+': ('lx', 0, 1),
-            'p-': ('lx', 0, 0)}
-    misc = {'pdot': (0.1 - 0.5 * w, 0.34),
-            'sdot': (0.5 * w - 0.1, 0.34),
-            'link': (0, 0.15),
-            'label': (0, 0.48)}
-
-    def draw(self, link=True, **kwargs):
-
-        if not self.check():
-            return ''
-
-        centre = self.midpoint(self.nodes[0], self.nodes[3])
-        pdot_pos = self.tf(centre, self.misc['pdot'])
-        sdot_pos = self.tf(centre, self.misc['sdot'])
-        label_pos = self.tf(centre, self.misc['label'])
-
-        s = ''
-        if not self.nodots:
-            s += r'  \draw (%s) node[circ] {};''\n' % pdot_pos
-            s += r'  \draw (%s) node[circ] {};''\n' % sdot_pos
-
-        s += r'  \draw (%s) node[minimum width=%.1f] (%s) {%s};''\n' % (
-            label_pos, 0.5, self.s, self.label(**kwargs))
-
-        if link:
-            # TODO: allow for rotation
-            width = (sdot_pos - pdot_pos).x
-            link_pos = self.tf(centre, self.misc['link'])
-
-            s += r'  \draw[<->] ([shift=(45:%.2f)]%s) arc(45:135:%.2f);''\n' % (
-                width / 2, link_pos, width / 2)
-
-        if self.classname in ('TFcore', 'TFtapcore'):
-            # Draw core
-            q = self.tf(centre, ((-0.05, -0.2), (-0.05, 0.2),
-                                 (0.05, -0.2), (0.05, 0.2)))
-            s += self.draw_path(q[0:2], style='thick')
-            s += self.draw_path(q[2:4], style='thick')
-
-        return s
-
-
-class Transformer(TF1):
-    """Transformer"""
-
-    def draw(self, **kwargs):
-
-        if not self.check():
-            return ''
-
-        n1, n2, n3, n4 = self.nodes[0:4]
-
-        draw_args_str = self.draw_args_str(**kwargs)
-
-        s = self.draw_cpt(n3.s, n4.s, cpt='inductor', args='scale=%s' %
-                          self.scale, dargs=draw_args_str)
-        s += self.draw_cpt(n2.s, n1.s, cpt='inductor', args='scale=%s' %
-                          self.scale, dargs=draw_args_str)
-
-        s += super(Transformer, self).draw(link=False, **kwargs)
-        return s
-
-
-class TFtap(TF1):
-    """Transformer"""
-
-    node_pinnames = ('s+', 's-', 'p+', 'p-', 'ptap', 'stap')
-    w = 0.8
-    pins = {'s+': ('rx', w, 1),
-            's-': ('rx', w, 0),
-            'p+': ('lx', 0, 1),
-            'p-': ('lx', 0, 0),
-            'ptap': ('lx', 0, 0.5),
-            'stap': ('rx', w, 0.5)}
-
-    @property
-    def drawn_nodes(self):
-        # Do not draw the taps.
-        return self.nodes[0:4]
-
-    def draw(self, **kwargs):
-
-        if not self.check():
-            return ''
-
-        n1, n2, n3, n4 = self.nodes[0:4]
-
-        draw_args_str = self.draw_args_str(**kwargs)
-
-        s = self.draw_cpt(n3.s, n4.s, cpt='inductor', args='scale=%s' %
-                          self.scale, dargs=draw_args_str)
-        s += self.draw_cpt(n2.s, n1.s, cpt='inductor', args='scale=%s' %
-                          self.scale, dargs=draw_args_str)
-
-        s += super(TFtap, self).draw(link=False, **kwargs)
-        return s
-
-
-class K(TF1):
-    """Mutual coupling"""
-
-    def __init__(self, sch, namespace, name, cpt_type, cpt_id, string,
-                 opts_string, node_names, keyword, *args):
-
-        self.Lname1 = args[0]
-        self.Lname2 = args[1]
-        super(K, self).__init__(sch, namespace, name,
-                                cpt_type, cpt_id, string, opts_string,
-                                node_names, keyword, *args[2:])
-
-    @property
-    def coords(self):
-        return ((0.5, 1), (0.5, 0), (0, 1), (0, 0))
-
-    @property
-    def scales(self):
-        return [self.scale] * len(self.coords)
-
-    @property
-    def nodes(self):
-
-        # This needs to be more robust; currently it depends on the order
-        # that the inductors are defined.
-
-        # L1 and L2 need to be previously defined so we can find their nodes.
-        L1 = self.sch.elements[self.Lname1]
-        L2 = self.sch.elements[self.Lname2]
-        # L1 is on the left; L2 is on the right
-        nodes = [self.sch.nodes[n] for n in L2.node_names + L1.node_names]
-        return nodes
-
-
 class Gyrator(FixedCpt):
     """Gyrator"""
 
     node_pinnames = ('out+', 'out-', 'in+', 'in-')
-    pins = {'out+': ('rx', 1, 1),
-            'out-': ('rx', 1, 0),
-            'in+': ('lx', 0, 1),
-            'in-': ('lx', 0, 0)}
+    pins = {'out+': ('rx', 0.5, 0.5),
+            'out-': ('rx', 0.5, -0.5),
+            'in+': ('lx', -0.5, 0.5),
+            'in-': ('lx', -0.5, -0.5)}
 
     def draw(self, **kwargs):
 
@@ -681,7 +490,8 @@ class Gyrator(FixedCpt):
             self.draw_args_str(**kwargs), 0.95 * self.scale, 0.89 * yscale,
             -self.angle, self.s)
 
-        s += self.draw_label(self.centre, **kwargs)
+        labelpos = self.midpoint(self.nodes[0], self.nodes[2])
+        s += self.draw_label(labelpos, **kwargs)
         return s
 
 
@@ -693,6 +503,7 @@ class Triode(FixedCpt):
     pins = {'a': ('l', 0.15, 0.5),
             'g': ('l', -0.25, 0),
             'k': ('l', 0, -0.5)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
     def draw(self, **kwargs):
 
@@ -729,6 +540,7 @@ class Potentiometer(Bipole):
     pins = {'p': ('rx', -0.5, 0),
             'n': ('rx', 0.5, 0),
             'wiper': ('l', 0.0, 0.3)}
+    auxiliary = {'mid': ('c', 0.0, 0.0)}
 
 
 class VCS(Bipole):
@@ -751,18 +563,9 @@ class SPDT(FixedCpt):
 
     node_pinnames = ('p', 'n', 'common')
     aliases = {'+': 'p', '-': 'n'}
-    normal_pins = {'p': ('lx', 0, 0.169),
-                   'n': ('rx', 0.632, 0.338),
-                   'common': ('lx', 0.632, 0)}
-    invert_pins = {'p': ('lx', 0.632, 0.169),
-                   'n': ('rx', 0, 0.338),
-                   'common': ('lx', 0, 0)}
-
-    @property
-    def pins(self):
-        """Return the pin names for the current node"""
-        # The mirror pins are at the same locations as the normal pins
-        return self.invert_pins if self.invert else self.normal_pins
+    pins = {'p': ('lx', -0.316, 0.0),
+            'n': ('rx', 0.316, 0.169),
+            'common': ('lx', 0.316, -0.169)}
 
     def draw(self, **kwargs):
         """Draw the switch"""
@@ -798,7 +601,7 @@ class SPDT(FixedCpt):
 
 
 class Box2(Shape):
-    """Square box,  A rectangle is created by defining aspect."""
+    """Square box.  A rectangle is created by defining aspect."""
 
     shape = 'rectangle'
     pins = {'w': ('l', -0.5, 0),
@@ -930,6 +733,38 @@ class Triangle(Shape):
         return s
 
 
+class Core(Shape):
+
+    shape = ''
+
+    def draw(self, **kwargs):
+
+        if not self.check():
+            return ''
+
+        centre = self.centre
+
+        style = 'two'
+        if 'style' in self.opts:
+            style = self.opts['style']
+
+        s = ''
+        if style in ('two', True):
+            # Draw core with two lines
+            q = self.tf(centre, ((-0.05, -0.2), (-0.05, 0.2),
+                                 (0.05, -0.2), (0.05, 0.2)))
+            s += self.draw_path(q[0:2], style='thick')
+            s += self.draw_path(q[2:4], style='thick')
+        elif style == 'one':
+            # Draw core with one line
+            q = self.tf(centre, ((0, -0.2), (0, 0.2)))
+            s += self.draw_path(q[0:2], style='thick')
+        elif style not in ('', False):
+            raise ValueError('Invalid core style attribute value ' + style)
+
+        return s
+
+
 class TR(Box2):
     """Transfer function"""
 
@@ -1036,6 +871,11 @@ class Ubuffer(Chip):
         return ((-0.5, 0.5), (0.5, 0), (-0.5, -0.5))
 
 
+class Uamp(Ubuffer):
+    """Amplifier with power supplies"""
+    pass
+
+
 class Uinverter(Chip):
     """Inverter with power supplies"""
 
@@ -1115,7 +955,7 @@ class Udff(Flipflop):
             'vdd': ('t', 0.0, 0.5)}
 
     pinlabels = {'vss': 'VSS', 'vdd': 'VDD',
-                 'd': 'D', 'q': 'Q', '/q': '$\overline{\mathrm{Q}}$', 'clk': '>'}
+                 'd': 'D', 'q': 'Q', '/q': r'$\overline{\mathrm{Q}}$', 'clk': '>'}
 
 
 class Ujkff(Flipflop):
@@ -1133,7 +973,7 @@ class Ujkff(Flipflop):
 
     pinlabels = {'vss': 'VSS', 'vdd': 'VDD',
                  'j': 'J', 'k': 'K',
-                 'q': 'Q', '/q': '$\overline{\mathrm{Q}}$', 'clk': '>'}
+                 'q': 'Q', '/q': r'$\overline{\mathrm{Q}}$', 'clk': '>'}
 
 
 class Urslatch(Flipflop):
@@ -1150,7 +990,7 @@ class Urslatch(Flipflop):
 
     pinlabels = {'vss': 'VSS', 'vdd': 'VDD',
                  'r': 'R', 's': 'S',
-                 'q': 'Q', '/q': '$\overline{\mathrm{Q}}$'}
+                 'q': 'Q', '/q': r'$\overline{\mathrm{Q}}$'}
 
 
 class Gate2(Chip):
@@ -1213,7 +1053,7 @@ class FB(Bipole):
         if not self.check():
             return ''
 
-        n1, n2 = self.nodes
+        n1, n2 = self.nodes[0:2]
         centre = (n1.pos + n2.pos) * 0.5
         w = 0.125
         h = 0.2
@@ -1237,7 +1077,7 @@ class CPE(Bipole):
         if not self.check():
             return ''
 
-        n1, n2 = self.nodes
+        n1, n2 = self.nodes[0:2]
         centre = (n1.pos + n2.pos) * 0.5
         w = 0.125
         h = 0.2
@@ -1354,6 +1194,7 @@ defcpt('Sbox', Box, 'Box shape')
 defcpt('Scircle', Circle, 'Circle shape')
 defcpt('Sellipse', Ellipse, 'Ellipse shape')
 defcpt('Striangle', Triangle, 'Triangle shape')
+defcpt('Score', Core, 'Core shape')
 
 defcpt('SW', Bipole, 'Switch', 'closing switch')
 defcpt('SWno', 'SW', 'Normally open switch', 'closing switch')
@@ -1362,6 +1203,13 @@ defcpt('SWpush', 'SW', 'Pushbutton switch', 'push button')
 defcpt('SWspdt', SPDT, 'SPDT switch', 'spdt')
 
 defcpt('TF', Transformer, 'Transformer', 'ideal transformer')
+defcpt('TFtap', Transformer, 'Transformer', 'ideal transformer with taps')
+
+defcpt('TFscs', TFp1s1, 'Transformer', 'ideal transformer')
+defcpt('TFscss', TFp1s2, 'Transformer', 'ideal transformer with 3 windings')
+defcpt('TFsscss', TFp2s2, 'Transformer', 'ideal transformer with 4 windings')
+
+# The following two should be deprecated; instead use core attribute
 defcpt('TFcore', Transformer, 'Transformer with core', 'transformer core')
 defcpt('TFtapcore', TFtap, 'Tapped transformer with core', 'transformer core')
 defcpt('TP', TwoPort, 'Two port', '')

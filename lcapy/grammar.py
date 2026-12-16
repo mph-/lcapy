@@ -1,7 +1,7 @@
 """
 This module defines a grammar for SPICE-like netlists.
 
-Copyright 2015--2023 Michael Hayes, UCECE
+Copyright 2015--2026 Michael Hayes, UCECE
 """
 
 # SPICE also considers = a delimiter.
@@ -35,6 +35,7 @@ Dschottky: Dname Np Nm schottky; Schottky diode
 E: Ename Np Nm Ncp Ncm [Value=name] [Ac=0]; Voltage controlled voltage source
 VCVS: VCVSname Np Nm Ncp Ncm [Value=name]; Voltage controlled voltage source
 Eopamp: Ename Np Nm opamp Ncp Ncm [Ad=name] [Ac=0] [Ro=0]; Opamp
+Enoisyopamp: Ename Np Nm noisyopamp Ncp Ncm [Ad=name] [Ac=0] [Ro=0] [Vn=Vn] [In=In]; Noisy opamp
 Efdopamp: Ename Np Nm fdopamp Ncp Ncm Nocm [Ad=name] [Ac=0]; Fully differential opamp
 Einamp: Ename Np Nm inamp Ncp Ncm NRp NRm [Ad=name] [Ac=0] [Rf=Rf]; Instrumentation opamp
 Eamp: Ename Np Nm amp Ncp Ncm [Ad=name] [Ac=0]; Amplifier
@@ -81,6 +82,7 @@ Sbox: Sname box; Box
 Scircle: Sname circle; Circle
 Sellipse: Sname ellipse; Ellipse
 Striangle: Sname triangle; Triangle
+Score: Sname core; Core
 SPpp: SPname pp P P P; Summing point
 SPpm: SPname pm P P P; Summing point
 SPppp: SPname ppp P P P P; Summing point
@@ -91,10 +93,13 @@ SWnc: SWname Np Nm nc [Time=0]; Switch normally closed
 SWno: SWname Np Nm no [Time=0]; Switch normally open
 SWpush: SWname Np Nm push [Time=0]; Pushbutton switch
 SWspdt: SWname Nc Np Nm spdt [Time=0]; SPDT switch
-TF: TFname Np Nm Ncp Ncm [Value=name]; Ideal transformer (works to DC!)
-TFcore: TFname Np Nm Ncp Ncm core [Value=name]; Transformer with core (works to DC!)
-TFtap: TFname Np Nm Ncp Ncm tap Nt Nt [Value=name]; Tapped transformer (works to DC!)
-TFtapcore: TFname Np Nm Ncp Ncm tapcore Nt Nt [Value=name]; Tapped transformer with core (works to DC!)
+TF: TFname Np Nm Ncp Ncm [Ns1=name] [Np1=1]; Ideal transformer (works to DC!)
+TFcore: TFname Np Nm Ncp Ncm core [Ns1=name] [Np1=1]; Transformer with core (works to DC!)
+TFtap: TFname Np Nm Ncp Ncm tap Nt Nt [Ns1=name] [Np1=1]; Tapped transformer (works to DC! deprecated)
+TFtapcore: TFname Np Nm Ncp Ncm tapcore Nt Nt [Ns1=name] [Np1=1]; Tapped transformer with core (works to DC!)
+TFscs: TFname Ns1p Ns1m Np1p Np1m scs [Ns1=1] [Np1=1]; Ideal transformer (works to DC!)
+TFscss: TFname Ns1p Ns1m Ns2p Ns2m Np1p Np1m scss [Ns1=1] [Ns2=1] [Np1=1]; Ideal transformer with one primary winding and two secondary windings (works to DC!)
+TFsscss: TFname Ns1p Ns1m Ns2p Ns2m Np2p Np2m Np1p Np1m sscss [Ns1=1] [Ns2=1] [Np2=1] [Np1=1]; Ideal transformer with one primary winding and two secondary windings (works to DC!)
 TL: TLname Np Nm Ncp Ncm [Z0=Z0] [Gamma=Gamma(s)] [Length=l]; Transmission line
 TLlossless: TLname Np Nm Ncp Ncm lossless [Z0=Z0] [Speed=c] [Length=l]; Lossless transmission line
 TP: TPname Np Nm Ncp Ncm; Generic two-port
@@ -106,6 +111,7 @@ TPY: TPname Np Nm Ncp Ncm Y Y11 Y12 Y21 Y22 [I1] [I2]; Y-parameter two-port
 TPZ: TPname Np Nm Ncp Ncm Z Z11 Z12 Z21 Z22 [V1] [V2]; Z-parameter two-port
 TR: TRname Pi Po [Value=name]; Transfer function
 TVtriode: TVname Nanode Ngrid Ncathode [mu] [gm] [Cgk] [Cga]; Thermionic valve triode
+Uamp: Uname amp; Amplifier
 Uand: Uname and; And gate
 Ubuffer: Uname buffer; Buffer
 Uinverter: Uname inverter; Inverter
@@ -186,6 +192,7 @@ tap: keyword;
 tapcore: keyword;
 lossless: keyword;
 opamp: keyword;
+noisyopamp: keyword;
 inamp: keyword;
 isoamp: keyword;
 fdopamp: keyword;
@@ -203,6 +210,7 @@ box: keyword;
 circle: keyword;
 ellipse: keyword;
 triangle: keyword;
+core: keyword;
 box4: keyword;
 box12: keyword;
 circle4: keyword;
@@ -236,6 +244,9 @@ xnor: keyword;
 dff: keyword; D flip-flop
 jkff: keyword; JK flip-flop
 rslatch: keyword; RS latch
+scs: keyword;
+scss: keyword;
+sscss: keyword;
 A: keyword;
 B: keyword;
 G: keyword;
@@ -256,6 +267,14 @@ Nb: node; Base node
 Nc: node; Collector node
 Ncp: node; Positive control node
 Ncm: node; Negative control node
+Np1p: node; Positive node for primary winding 1
+Np1m: node; Negative node for primary winding 1
+Np2p: node; Positive node for primary winding 2
+Np2m: node; Negative node for primary winding 2
+Ns1p: node; Positive node for secondary winding 1
+Ns1m: node; Negative node for secondary winding 1
+Ns2p: node; Positive node for secondary winding 2
+Ns2m: node; Negative node for secondary winding 2
 Nocm: node; Output common-mode node
 Nd: node; Drain node
 Ne: node; Emitter node
@@ -269,6 +288,10 @@ NRm: node; Gain resistor negative node
 Ns: node; Source node
 Nt: node; Tap node
 Nodelist: nodelist; List of nodes
+Np1: value; Number of turns on p1
+Np2: value; Number of turns on p2
+Ns1: value; Number of turns on s1
+Ns2: value; Number of turns on s2
 Phase: value; AC phase
 Omega: value; AC angular frequency (rad/s)
 Vo: value; DC voltage offset
@@ -294,6 +317,8 @@ Ac: value; Common-mode gain
 Ad: value; Differential gain
 Rf: value; Feedback resistance
 Ro: value; Output resistance
+Vn: value; Noise voltage
+In: value; Noise current
 A11: value; A11
 A12: value; A12
 A21: value; A21

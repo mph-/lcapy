@@ -2,13 +2,12 @@
 This module defines the components for modified nodal analysis.  The components
 are defined at the bottom of this file.
 
-Copyright 2015--2023 Michael Hayes, UCECE
+Copyright 2015--2026 Michael Hayes, UCECE
 
 """
 
 from __future__ import print_function
 from .expr import expr
-from .cexpr import ConstantDomainExpression
 from .omegaexpr import AngularFourierDomainExpression
 from .symbols import j, omega, jomega, s, t
 from .functions import sqrt
@@ -40,6 +39,7 @@ class Cpt(ImmittanceMixin):
 
     need_branch_current = False
     need_extra_branch_current = False
+    need_two_extra_branch_currents = False
     need_control_current = False
     is_directive = False
     flip_branch_current = False
@@ -59,6 +59,8 @@ class Cpt(ImmittanceMixin):
     is_current_controlled = False
     is_voltage_controlled = False
     is_opamp = False
+    has_implicit_ground = False
+    has_expand = False
     extra_argnames = ()
 
     def __init__(self, cct, namespace, name, cpt_type, cpt_id, string,
@@ -122,9 +124,15 @@ class Cpt(ImmittanceMixin):
             try:
                 newclass = getattr(lcapy.twoport, classname)
             except:
-                self._cpt = lcapy.oneport.Dummy()
-                self.check()
-                return
+                try:
+                    newclass = getattr(lcapy.threeport, classname)
+                except:
+                    try:
+                        newclass = getattr(lcapy.fourport, classname)
+                    except:
+                        self._cpt = lcapy.oneport.Dummy()
+                        self.check()
+                        return
 
         self._cpt = newclass(*args)
         self.check()
@@ -308,6 +316,10 @@ class Cpt(ImmittanceMixin):
         string = self.name
         field = 0
 
+        if self.keyword[0] == 0:
+            string += ' ' + self.keyword[1]
+            field += 1
+
         for node in self.relnodes:
             node_name = node.name
             if node_map is not None:
@@ -333,9 +345,6 @@ class Cpt(ImmittanceMixin):
             field += 1
             if field == self.keyword[0]:
                 string += ' ' + self.keyword[1]
-
-        if len(self.args) == 0 and self.keyword[0] == 0:
-            string += ' ' + self.keyword[1]
 
         opts_str = str(self.opts).strip()
         if opts_str != '':
@@ -391,7 +400,7 @@ class Cpt(ImmittanceMixin):
         parts = [name]
 
         # Handle things like U1 opamp
-        if self.keyword[0] == 0 and self.keyword[1] != '':
+        if not ignore_keyword and self.keyword[0] == 0 and self.keyword[1] != '':
             parts.append(self.keyword[1])
 
         for m, node in enumerate(nodes):
@@ -1067,6 +1076,10 @@ class DependentSource(Dummy):
 
     is_dependent_source = True
 
+    @property
+    def is_reactive(self):
+        return expr(self.args[0]).is_laplace_domain
+
     def _zero(self):
         return self._copy()
 
@@ -1094,8 +1107,12 @@ class RLC(Cpt):
         # Strip voltage and current labels from voltage source.
         opts.strip_all_labels()
 
+        vargs = self.Voc.laplace()(var)
+        if kind == 's':
+            vargs = ('s', vargs)
+
         vnet = self._netmake_variant('V', nodes=(dummy_node, self.relnodes[1]),
-                                     args=self.Voc.laplace()(var), opts=opts)
+                                     args=vargs, opts=opts)
         if voltage_opts == {}:
             return znet + '\n' + vnet
 
@@ -1290,9 +1307,9 @@ class VCVS(DependentSource):
             mna._B[n2, m] -= 1
             mna._C[m, n2] -= 1
 
-        Ad = ConstantDomainExpression(self.args[0]).sympy
+        Ad = expr(self.args[0]).sympy
         if len(self.args) > 1:
-            Ac = ConstantDomainExpression(self.args[1]).sympy
+            Ac = expr(self.args[1]).sympy
         else:
             Ac = 0
 
@@ -1321,6 +1338,7 @@ class Eopamp(DependentSource):
 
     extra_argnames = ('Ac', 'Ro')
     is_opamp = True
+    has_expand = True
 
     def _expand(self):
 
@@ -1356,11 +1374,53 @@ class Eopamp(DependentSource):
         raise RuntimeError('Internal error, component not expanded')
 
 
+class Enoisyopamp(DependentSource):
+    """Noisy perational amplifier"""
+
+    extra_argnames = ('Ac', 'Ro', 'Vn', 'In')
+    is_opamp = True
+    has_expand = True
+
+    def _expand(self):
+
+        node5 = self._dummy_node()
+        
+        Ad, Ac, Ro, Vn, In = self.args
+
+        cpts = []
+        cpts.append(self._netmake_expand('E',
+                                         nodes=(self.relnodes[0],
+                                                self.relnodes[1],
+                                                'opamp',
+                                                node5,
+                                                self.relnodes[3]),
+                                         args=(Ad, Ac, Ro)))
+
+        cpts.append(self._netmake_expand('Vnoise',
+                                         nodes=(self.relnodes[2], node5,
+                                                'noise'),
+                                         args=(Vn, )))
+        cpts.append(self._netmake_expand('Inoisep',
+                                         nodes=(node5, self.relnodes[1],
+                                                'noise'),
+                                         args=(In, )))
+        cpts.append(self._netmake_expand('Inoisen',
+                                         nodes=(self.relnodes[3],
+                                                self.relnodes[1], 'noise'),
+                                         args=(In, )))
+
+        return '\n'.join(cpts)        
+
+    def _stamp(self, mna):
+        raise RuntimeError('Internal error, component not expanded')    
+
+
 class Efdopamp(DependentSource):
     """Fully differential opamp"""
 
     extra_argnames = ('Ac')
     is_opamp = True
+    has_expand = True
 
     def _expand(self):
 
@@ -1393,6 +1453,7 @@ class Einamp(DependentSource):
 
     extra_argnames = ('Ac', 'Rf')
     is_opamp = True
+    has_expand = True
 
     def _expand(self):
 
@@ -1453,7 +1514,7 @@ class CCCS(DependentSource):
 
         n1, n2 = mna._cpt_node_indexes(self)
         m = mna._branch_index(cname)
-        F = ConstantDomainExpression(self.args[1]).sympy
+        F = expr(self.args[1]).sympy
 
         if n1 >= 0:
             mna._B[n1, m] -= F
@@ -1480,7 +1541,7 @@ class VCCS(DependentSource):
 
     def _stamp(self, mna):
         n1, n2, n3, n4 = mna._cpt_node_indexes(self)
-        G = ConstantDomainExpression(self.args[0]).sympy
+        G = expr(self.args[0]).sympy
 
         if n1 >= 0 and n3 >= 0:
             mna._G[n1, n3] += G
@@ -1522,7 +1583,7 @@ class GY(Dummy):
         # V2 = -I1 Z2     V1 = I2 Z1
         # where V2 = V[n1] - V[n2] and V1 = V[n3] - V[n4]
 
-        Z1 = ConstantDomainExpression(self.args[0]).sympy
+        Z1 = expr(self.args[0]).sympy
         Z2 = Z1
 
         if n1 >= 0:
@@ -1562,7 +1623,7 @@ class CCVS(DependentSource):
 
         cname = self.args[0]
         m2 = mna._branch_index(cname)
-        H = ConstantDomainExpression(self.args[1]).sympy
+        H = expr(self.args[1]).sympy
         mna._D[m1, m2] -= H
 
         ccpt = self.cct.elements[cname]
@@ -1836,100 +1897,105 @@ class RV(RC):
         if n2 >= 0:
             mna._G[n2, n2] += Y2
 
-class SPpp(Dummy):
 
-    need_branch_current = True
+class SP(Dummy):
 
-    def _stamp(self, mna):
-        n1, n2, n3 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
+    has_implicit_ground = True
+    has_expand = True
 
-        if n3 >= 0:
-            mna._B[n3, m] += 1
-            mna._C[m, n3] += 1
-
-        if n1 >= 0:
-            mna._C[m, n1] -= 1
-        if n2 >= 0:
-            mna._C[m, n2] -= 1
+    def _stamp(self):
+        raise RuntimeError('Internal error, component not expanded')
 
 
-class SPpm(Dummy):
+class SPpp(SP):
 
-    need_branch_current = True
+    def _expand(self):
 
-    def _stamp(self, mna):
-        n1, n2, n3 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
+        dummy_node = self._dummy_node()
 
-        if n3 >= 0:
-            mna._B[n3, m] += 1
-            mna._C[m, n3] += 1
+        vcvs1 = self._netmake_expand('E1',
+                                     nodes=(self.relnodes[2], dummy_node,
+                                            self.relnodes[0], '0'),
+                                     args=(1, ))
 
-        if n1 >= 0:
-            mna._C[m, n1] -= 1
-        if n2 >= 0:
-            mna._C[m, n2] += 1
+        vcvs2 = self._netmake_expand('E2',
+                                     nodes=(dummy_node, '0',
+                                            self.relnodes[1], '0'),
+                                     args=(1, ))
 
-
-class SPppp(Dummy):
-
-    need_branch_current = True
-
-    def _stamp(self, mna):
-        n1, n2, n3, n4 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
-
-        if n3 >= 0:
-            mna._B[n3, m] += 1
-            mna._C[m, n3] += 1
-
-        if n1 >= 0:
-            mna._C[m, n1] -= 1
-        if n2 >= 0:
-            mna._C[m, n2] -= 1
-        if n4 >= 0:
-            mna._C[m, n4] -= 1
+        return vcvs1 + '\n' + vcvs2
 
 
-class SPpmm(Dummy):
+class SPpm(SP):
 
-    need_branch_current = True
+    def _expand(self):
 
-    def _stamp(self, mna):
-        n1, n2, n3, n4 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
-
-        if n3 >= 0:
-            mna._B[n3, m] += 1
-            mna._C[m, n3] += 1
-
-        if n1 >= 0:
-            mna._C[m, n1] -= 1
-        if n2 >= 0:
-            mna._C[m, n2] += 1
-        if n4 >= 0:
-            mna._C[m, n4] += 1
+        vcvs = self._netmake_expand('E',
+                                    nodes=(self.relnodes[2], '0',
+                                           self.relnodes[0], self.relnodes[1]),
+                                    args=(1, ))
+        return vcvs
 
 
-class SPppm(Dummy):
+class SPppp(SP):
 
-    need_branch_current = True
+    def _expand(self):
 
-    def _stamp(self, mna):
-        n1, n2, n3, n4 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
+        dummy_node1 = self._dummy_node()
+        dummy_node2 = self._dummy_node()
 
-        if n3 >= 0:
-            mna._B[n3, m] += 1
-            mna._C[m, n3] += 1
+        vcvs1 = self._netmake_expand('E1',
+                                     nodes=(self.relnodes[3], dummy_node1,
+                                            self.relnodes[0], '0'),
+                                     args=(1, ))
 
-        if n1 >= 0:
-            mna._C[m, n1] -= 1
-        if n2 >= 0:
-            mna._C[m, n2] -= 1
-        if n4 >= 0:
-            mna._C[m, n4] += 1
+        vcvs2 = self._netmake_expand('E2',
+                                     nodes=(dummy_node1, dummy_node2,
+                                            self.relnodes[1], '0'),
+                                     args=(1, ))
+
+        vcvs3 = self._netmake_expand('E3',
+                                     nodes=(dummy_node2, '0',
+                                            self.relnodes[2], '0'),
+                                     args=(1, ))
+
+        return vcvs1 + '\n' + vcvs2 + '\n' + vcvs3
+
+
+class SPpmm(SP):
+
+    def _expand(self):
+
+        dummy_node = self._dummy_node()
+
+        vcvs1 = self._netmake_expand('E1',
+                                     nodes=(self.relnodes[3], dummy_node,
+                                            self.relnodes[0], self.relnodes[1]),
+                                     args=(1, ))
+
+        vcvs2 = self._netmake_expand('E2',
+                                     nodes=(dummy_node, '0',
+                                            '0', self.relnodes[2]),
+                                     args=(1, ))
+        return vcvs1 + '\n' + vcvs2
+
+
+class SPppm(SP):
+
+    def _expand(self):
+
+        dummy_node = self._dummy_node()
+
+        vcvs1 = self._netmake_expand('E1',
+                                     nodes=(self.relnodes[3], dummy_node,
+                                            self.relnodes[0], '0'),
+                                     args=(1, ))
+
+        vcvs2 = self._netmake_expand('E2',
+                                     nodes=(dummy_node, '0',
+                                            self.relnodes[1], self.relnodes[2]),
+                                     args=(1, ))
+        return vcvs1 + '\n' + vcvs2
 
 
 class SW(TimeVarying):
@@ -1999,23 +2065,22 @@ class TF(Cpt):
         n1, n2, n3, n4 = mna._cpt_node_indexes(self)
         m = mna._cpt_branch_index(self)
 
+        # Voltage gain = alpha = 1 / a where a = Np / Ns
+        # is the turns-ratio.
+        alpha = self.cpt.alpha.sympy
+
         if n1 >= 0:
-            mna._B[n1, m] += 1
+            mna._B[n1, m] -= 1
             mna._C[m, n1] += 1
         if n2 >= 0:
-            mna._B[n2, m] -= 1
+            mna._B[n2, m] += 1
             mna._C[m, n2] -= 1
-
-        # Voltage gain = 1 / a where a = N_1 / N_2
-        # is the turns-ratio.
-        T = self.cpt.alpha.sympy
-
         if n3 >= 0:
-            mna._B[n3, m] -= T
-            mna._C[m, n3] -= T
+            mna._B[n3, m] += alpha
+            mna._C[m, n3] -= alpha
         if n4 >= 0:
-            mna._B[n4, m] += T
-            mna._C[m, n4] += T
+            mna._B[n4, m] -= alpha
+            mna._C[m, n4] += alpha
 
 
 class TFtap(Cpt):
@@ -2024,6 +2089,108 @@ class TFtap(Cpt):
     def _stamp(self, mna):
         raise NotImplementedError(
             'Cannot analyse tapped transformer %s' % self)
+
+
+class TF3(Cpt):
+    """Transformer with 3 windings"""
+
+    need_branch_current = True
+    need_extra_branch_current = True
+    is_transformer = True
+
+    def _stamp(self, mna):
+
+        n1, n2, n3, n4, n5, n6 = mna._cpt_node_indexes(self)
+        # Is2 (TF.I)
+        m2 = mna._cpt_branch_index(self)
+        # Is1
+        m1 = mna._branch_index(self.name + 'X')
+
+        # Ns2 / Np
+        alpha1 = self.cpt.alpha1.sympy
+        # Ns1 / Np
+        alpha2 = self.cpt.alpha2.sympy
+
+        if n1 >= 0:
+            mna._B[n1, m2] -= 1
+            mna._C[m1, n1] += 1
+        if n2 >= 0:
+            mna._B[n2, m2] += 1
+            mna._C[m1, n2] -= 1
+        if n3 >= 0:
+            mna._B[n3, m1] -= 1
+            mna._C[m2, n3] += 1
+        if n4 >= 0:
+            mna._B[n4, m1] += 1
+            mna._C[m2, n4] -= 1
+        if n5 >= 0:
+            mna._B[n5, m1] = alpha1
+            mna._B[n5, m2] = alpha2
+            mna._C[m1, n5] -= alpha2
+            mna._C[m2, n5] -= alpha1
+        if n6 >= 0:
+            mna._B[n6, m1] -= alpha1
+            mna._B[n6, m2] -= alpha2
+            mna._C[m1, n6] += alpha2
+            mna._C[m2, n6] += alpha1
+
+
+class TF4(Cpt):
+    """Transformer with 4 windings"""
+
+    need_branch_current = True
+    need_two_extra_branch_currents = True
+    is_transformer = True
+
+    def _stamp(self, mna):
+
+        n1, n2, n3, n4, n5, n6, n7, n8 = mna._cpt_node_indexes(self)
+        # Is2 (TF.I)
+        m2 = mna._cpt_branch_index(self)
+        # Is1
+        m1 = mna._branch_index(self.name + 'X')
+        # Ip2
+        m3 = mna._branch_index(self.name + 'Y')
+
+        # Ns2 / Np1
+        alpha1 = self.cpt.alpha1.sympy
+        # Ns1 / Np1
+        alpha2 = self.cpt.alpha2.sympy
+        # Ns2 / Np1
+        alpha3 = self.cpt.alpha3.sympy
+
+        if n1 >= 0:
+            mna._B[n1, m2] -= 1
+            mna._C[m1, n1] += 1
+        if n2 >= 0:
+            mna._B[n2, m2] += 1
+            mna._C[m1, n2] -= 1
+        if n3 >= 0:
+            mna._B[n3, m1] -= 1
+            mna._C[m2, n3] += 1
+        if n4 >= 0:
+            mna._B[n4, m1] += 1
+            mna._C[m2, n4] -= 1
+        if n5 >= 0:
+            mna._B[n5, m3] -= 1
+            mna._C[m3, n5] += 1
+        if n6 >= 0:
+            mna._B[n6, m3] += 1
+            mna._C[m3, n6] -= 1
+        if n7 >= 0:
+            mna._B[n5, m1] = alpha2
+            mna._B[n5, m2] = alpha1
+            mna._B[n5, m3] = alpha3
+            mna._C[m1, n7] -= alpha2
+            mna._C[m2, n7] -= alpha1
+            mna._C[m3, n7] -= alpha3
+        if n8 >= 0:
+            mna._B[n6, m1] -= alpha2
+            mna._B[n6, m2] -= alpha1
+            mna._B[n6, m3] -= alpha3
+            mna._C[m1, n8] += alpha2
+            mna._C[m2, n8] += alpha1
+            mna._C[m3, n8] += alpha3
 
 
 class TL(Cpt):
@@ -2267,19 +2434,24 @@ class TR(Dummy):
     output referenced to node 0."""
 
     need_branch_current = True
+    has_implicit_ground = True
+    has_expand = True
+    is_reactive = True
+
+    # TODO: handle s-domain expressions for A.
+
+    def _expand(self):
+
+        # Expand TR 1 2 A; to E 2 0 1 0 A.  This makes the ground node
+        # explicit.
+
+        vcvs = self._netmake_expand('E',
+                                    nodes=(self.relnodes[1], '0',
+                                           self.relnodes[0], '0'))
+        return vcvs
 
     def _stamp(self, mna):
-        n1, n2 = mna._cpt_node_indexes(self)
-        m = mna._cpt_branch_index(self)
-
-        if n2 >= 0:
-            mna._B[n2, m] += 1
-            mna._C[m, n2] += 1
-
-        A = ConstantDomainExpression(self.args[0]).sympy
-
-        if n1 >= 0:
-            mna._C[m, n1] -= A
+        raise RuntimeError('Internal error, component not expanded')
 
 
 class V(IndependentSource):
@@ -2441,6 +2613,7 @@ defcpt('Sbox', Misc, 'Box shape')
 defcpt('Scircle', Misc, 'Circle shape')
 defcpt('Sellipse', Misc, 'Ellipse shape')
 defcpt('Striangle', Misc, 'Triangle shape')
+defcpt('Score', Misc, 'Core shape')
 defcpt('SWno', SW, 'Normally open switch')
 defcpt('SWnc', SW, 'Normally closed switch')
 defcpt('SWpush', SW, 'Pushbutton switch')
@@ -2448,9 +2621,14 @@ defcpt('SWspdt', SW, 'SPDT switch')
 
 defcpt('TFcore', TF, 'Transformer with core')
 defcpt('TFtapcore', TFtap, 'Transformer with core')
+defcpt('TFscs', TF, 'Transformer')
+defcpt('TFscss', TF3, 'Transformer with 1 primary winding and 2 secondary windings')
+defcpt('TFsscss', TF4, 'Transformer with 2 primary windings and 2 secondary windings')
+
 defcpt('TLlossless', TL, 'Lossless transmission line')
 defcpt('TVtriode', NonLinear, 'Triode')
 
+defcpt('Uamp', Misc, 'Amplifier')
 defcpt('Uand', Logic, 'And gate')
 defcpt('Ubuffer', Logic, 'Buffer')
 defcpt('Upbuffer', Logic, 'Buffer with power supplies')

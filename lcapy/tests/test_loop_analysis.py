@@ -1,6 +1,11 @@
 from lcapy import *
 import unittest
 
+# Note, different invocations can produce different results.  Networkx
+# uses unordered sets to find loops and thus the basis loops are not
+# deterministic.  The workaround is to consider all possible
+# solutions.
+
 
 class LcapyTester(unittest.TestCase):
 
@@ -26,10 +31,15 @@ class LcapyTester(unittest.TestCase):
 
         loop = loops[0]
 
-        self.assertEqual(eq.lhs, voltage('v(t) - R * i_1(t)'),
-                         'mesh_equations()[1].lhs')
+        ans1 = voltage('v(t) - R * i_1(t)')
+        ans2 = voltage('-v(t) - R * i_1(t)')
 
-        self.assertEqual(eq.rhs, voltage(0), 'mesh_equations()[1].rhs')
+        if eq.lhs != ans1 and eq.lhs != ans2:
+            self.assertEqual(eq.lhs, ans1,
+                             'mesh_equations()[0].lhs ' + str(loop))
+
+        self.assertEqual(eq.rhs, voltage(0),
+                         'mesh_equations()[0].rhs ' + str(loop))
 
     def test_loop2(self):
 
@@ -50,46 +60,75 @@ class LcapyTester(unittest.TestCase):
 
         loop = loops[0]
 
-        self.assertEqual(eq.lhs,
-                         voltage('v1(t) - v2(t) - R * i_1(t)'),
-                         'mesh_equations()[1].lhs')
+        ans1 = voltage('-v1(t) + v2(t) - R * i_1(t)')
+        ans2 = voltage('v1(t) - v2(t) - R * i_1(t)')
 
-        self.assertEqual(eq.rhs, voltage(0), 'mesh_equations()[1].rhs')
+        if eq.lhs != ans1 and eq.lhs != ans2:
+            self.assertEqual(eq.lhs, ans1,
+                             'mesh_equations()[0].lhs')
+
+        self.assertEqual(eq.rhs, voltage(0), 'mesh_equations()[0].rhs')
 
     def test_loop3(self):
 
         a = Circuit("""
-        V 1 0 {v(t)}
-        R1 1 2
-        R2 2 3
-        R3 3 0_3
-        W 0 0_3
-        W 3 3_a
-        R4 3_a 0_4
-        W 0_3 0_4""")
+        V 1 0 {v(t)}; down
+        R1 1 2; right
+        R2 2 3; right
+        R3 3 0_3; down
+        W 0 0_3; right
+        W 3 3_a; right
+        R4 3_a 0_4; down
+        W 0_3 0_4; right""")
 
         la = a.loop_analysis()
 
         la_eqs = la.mesh_equations()
+        la_currents = la.mesh_currents()
         loops = la.loops_by_cpt_name()
 
-        key = list(la_eqs.keys())[0]
-        eq = la_eqs[key]
-        loop = loops[0]
+        self.assertEqual(len(loops), 2, 'num_loops')
 
-        if loop == ['R2', 'C']:
-            self.assertEqual(abs(eq.lhs), voltage(
-                'abs(R3*(i_2(t) - i_1(t)) + R4*(i_2(t) - i_1(t)) + v(t))'), 'mesh_equations()[1].lhs')
-        elif loop == ['V', 'R1', 'R2', 'R3']:
-            self.assertEqual(abs(eq.lhs), voltage(
-                'abs(-R1*i_1(t) - R2*i_1(t) + R3*(-i_1(t) + i_2(t)) + v(t))'), 'mesh_equations()[1].lhs')
-        elif loop == ['R3', 'R4']:
-            self.assertEqual(abs(eq.lhs), voltage(
-                'abs(R3*(i_1(t) - i_2(t)) + R4*(i_1(t) - i_2(t)))'), 'mesh_equations()[1].lhs')
-        else:
-            raise ValueError('Unhandled loop %s' % loop)
+        for loop, current in zip(loops, la_currents):
+            eq = la_eqs[current]
 
-        # Use abs since sometimes the current flows in the other direction
-        # depending how the loop was chosen.
+            if loop == ['R2', 'R1', 'V', 'R3']:
 
-        self.assertEqual(eq.rhs, voltage(0), 'mesh_equations()[1].rhs')
+                # The currents may be swapped and their directions may
+                # be swapped.
+
+                ans1 = voltage('-R1*i_1(t) - R2*i_1(t) - R3*(i_1(t) - i_2(t)) + v(t)')
+                ans2 = voltage('-R1*i_2(t) - R2*i_2(t) - R3*(i_2(t) - i_1(t)) - v(t)')
+                if eq.lhs != ans1 and eq.lhs != ans2:
+                    self.assertEqual(eq.lhs, ans1,
+                                     'mesh_equations()[0].lhs')
+
+            elif loop == ['R3', 'V', 'R1', 'R2']:
+
+                # The currents may be swapped and their directions may
+                # be swapped.
+
+                ans1 = voltage('-R1*i_1(t) - R2*i_1(t) - R3*(i_1(t) - i_2(t)) - v(t)')
+                ans2 = voltage('-R1*i_2(t) - R2*i_2(t) - R3*(i_2(t) - i_1(t)) + v(t)')
+                if eq.lhs != ans1 and eq.lhs != ans2:
+                    self.assertEqual(eq.lhs, ans1,
+                                     'mesh_equations()[0].lhs')
+            elif loop == ['R2', 'R1', 'V', 'R4']:
+
+                ans1 = voltage('-R1*i_2(t) - R2*i_2(t) - R4*(-i_1(t) + i_2(t)) - v(t)')
+                ans2 = voltage('-R1*i_2(t) - R2*i_2(t) - R4*(-i_1(t) + i_2(t)) + v(t)')
+                if eq.lhs != ans1 and eq.lhs != -ans2:
+                    self.assertEqual(eq.lhs, ans1,
+                                     'mesh_equations()[0].lhs')
+
+            elif loop == ['R3', 'R4']:
+                ans1 = voltage('-R3*(-i_1(t) + i_2(t)) - R4*(i_2(t))')
+                ans2 = -ans1
+                if eq.lhs != ans1 and eq.lhs != ans2:
+                    self.assertEqual(eq.lhs, ans1,
+                                     'mesh_equations()[0].lhs')
+
+            else:
+                raise ValueError('Unexpected loop %s' % loop)
+
+        self.assertEqual(eq.rhs, voltage(0), 'mesh_equations()[0].rhs')

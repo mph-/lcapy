@@ -1,7 +1,7 @@
 """This module defines the StateSpace class for representing a linear
 discrete time-invariant system as a state-space model.
 
-Copyright 2021 Michael Hayes, UCECE
+Copyright 2021--2026 Michael Hayes, UCECE
 
 """
 
@@ -81,8 +81,8 @@ class DTStateSpace(StateSpaceBase):
 
     @property
     def h(self):
-        """ILT{X(z) / U(z)}"""
-        return DiscreteTimeDomainMatrix(self.H.ILT(causal=True))
+        """IZT{X(z) / U(z)}"""
+        return DiscreteTimeDomainMatrix(self.H.IZT(causal=True))
 
     @cached_property
     def G(self):
@@ -150,7 +150,7 @@ class DTStateSpace(StateSpaceBase):
     @cached_property
     def phi(self):
         """State transition matrix."""
-        return DiscreteTimeDomainMatrix(self.Phi.ILT(causal=True))
+        return DiscreteTimeDomainMatrix(self.Phi.IZT(causal=True))
 
     def characteristic_polynomial(self):
         """Characteristic polynomial (aka system polynomial).
@@ -246,64 +246,60 @@ class DTStateSpace(StateSpaceBase):
         """Observability gramian matrix."""
         return self.observability_gramian
 
-    def minimum_energy_input(self, steps, xfinal, xinitial=None):
+    def minimum_energy_input(self, steps, xfinal, x0=None):
         """Determine minimum energy (least norm) input vector that results in
         state `xfinal` in `steps` time steps from initial state
-        `xinitial`."""
+        `x0`."""
 
-        if xinitial is None:
-            xinitial = self.x0
-        else:
-            xinitial = Matrix(xinitial)
-
-        xfinal = Matrix(xfinal)
+        x0 = self._make_initial(x0)
 
         if steps < 0:
             raise ValueError('steps must be positive')
 
         C = self.controllability_matrix_steps(steps)
 
-        xdiff = xfinal - xinitial
+        xdiff = xfinal - x0
 
         uflip = C.T * (C * C.T).inv() * xdiff
         return uflip[::-1, :]
 
-    def minimum_energy(self, steps, xfinal, xinitial=None):
+    def minimum_energy(self, steps, xfinal, x0=None):
         """Determine minimum energy that results in state `xfinal` in `steps`
-        time steps from initial state `xinitial`."""
+        time steps from initial state `x0`."""
 
-        if xinitial is None:
-            xinitial = self.x0
-        else:
-            xinitial = Matrix(xinitial)
-
-        xfinal = Matrix(xfinal)
+        x0 = self._make_initial(x0)
 
         if steps < 0:
             raise ValueError('steps must be positive')
 
         C = self.controllability_matrix_steps(steps)
 
-        xdiff = xfinal - xinitial
+        xdiff = xfinal - x0
 
         return (xdiff.T * (C * C.T).inv() * xdiff)[0]
 
-    def state_transfer(self, u, xinitial=None):
+    def state_transfer(self, u, x0=None):
         """Return transitioned state given inputs `u` specified as a list of
         column vectors; one for each time step."""
 
-        if xinitial is None:
-            xinitial = self.x0
-        else:
-            xinitial = Matrix(xinitial)
+        x0 = self._make_initial(x0)
 
         u = Matrix(u)
         steps = u.shape[0]
 
         C = self.controllability_matrix_steps(steps)
 
-        xfinal = self.A**steps * xinitial + C * u[::-1, :]
+        xfinal = self.A**steps * x0 + C * u[::-1, :]
         return xfinal
+
+    def zero_state_response(self, u=None):
+        """Return zero state response for input u (this assumes
+        the initial conditions are zero)."""
+
+        u = self._make_input(u)
+        U = u.ZT()
+
+        return (self.G * U).IZT()
 
 
 from .zexpr import ZDomainExpression  # nopep8

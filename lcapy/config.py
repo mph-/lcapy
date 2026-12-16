@@ -25,7 +25,7 @@ pretty_expr_map = {}
 
 # Words to format in Roman font for LaTeX expressions.
 
-functions = ('heaviside', 'diracdelta', 'conjugate', 'sqrt', 'exp',
+functions = ('heaviside', 'diracdelta', 'comb', 'conjugate', 'sqrt', 'exp',
              'log', 'log10', 'sin', 'cos', 'tan', 'cot' 'asin',
              'acos', 'atan', 'atan2', 'acot', 'sinh', 'cosh', 'tanh',
              'asinh', 'acosh', 'atanh', 'gcd', 'abs', 'unitimpulse',

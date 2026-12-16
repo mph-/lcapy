@@ -171,11 +171,11 @@ class Schematic(NetfileMixin):
 
     def _cpt_add(self, cpt):
 
-        if cpt.offset != 0 and len(cpt.node_names) == 2:
+        if cpt.offset != 0 and len(cpt.explicit_node_names) == 2:
             # Change component and add wires.
 
-            n1 = cpt.node_names[0]
-            n2 = cpt.node_names[1]
+            n1 = cpt.explicit_node_names[0]
+            n2 = cpt.explicit_node_names[1]
             # If have only two parallel components, can used fixed node names.
             self.dummy_node += 1
             on1 = n1 + 'off%d' % self.dummy_node
@@ -231,9 +231,9 @@ class Schematic(NetfileMixin):
                 if pinname in cpt.required_auxiliary:
                     self._node_add(node_name, cpt, auxiliary=True)
 
-            # The required nodes are those explicitly
-            # specified in the schematic.
-            for node in cpt.required_node_names:
+            # The electrial_nodes are those explicitly specified in
+            # the netlist.
+            for node in cpt.explicit_node_names:
                 self._node_add(node, cpt, auxiliary=False)
 
     def _setup(self, autoground):
@@ -370,6 +370,7 @@ class Schematic(NetfileMixin):
         options = kwargs.pop('options', None)
         help_lines = float(kwargs.pop('help_lines', 0))
         help_lines_color = kwargs.pop('help_lines_color', 'blue')
+        draw_hook = kwargs.pop('draw_hook', None)
 
         self._positions_calculate(method, self.debug, **kwargs)
 
@@ -408,6 +409,9 @@ class Schematic(NetfileMixin):
 
         # Draw node labels
         s += self._draw_node_labels(**kwargs)
+
+        if draw_hook is not None:
+            s += draw_hook(self)
 
         # Add postamble
         if postamble:
@@ -487,7 +491,8 @@ class Schematic(NetfileMixin):
         if ext in ('.pytex', '.schtex', '.pgf'):
             if include != '':
                 warn('Include option ignored for non-standalone file')
-            open(filename, 'w').write(content)
+            with open(filename, 'w') as file:
+                file.write(content)
             return
 
         # Need amsmath for operatorname
@@ -499,7 +504,8 @@ class Schematic(NetfileMixin):
                     '\\begin{document}\n%s\\end{document}')
         content = template % (include, content)
         tex_filename = filename.replace(ext, '.tex')
-        open(tex_filename, 'w').write(content)
+        with open(tex_filename, 'w') as texfile:
+            texfile.write(content)
 
         if ext == '.tex':
             return

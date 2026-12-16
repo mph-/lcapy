@@ -49,3 +49,30 @@ class Equation(ExprPrint, ExprMisc):
         # This is called for Expr but not ExprList
         s = latex(self._pexpr, mode='plain')
         return "$$%s$$" % s
+
+    def solve(self, *symbols, **flags):
+        """Solve equation.  This returns a list of solutions.  An empty list
+        is returned if no solutions are found.  Note, by default,
+        Lcapy assumes symbols are positive so an innocuous expression may fail
+        to give a result if the solution is negative."""
+
+        expr = self.rhs - self.lhs
+        return expr.solve(*symbols, **flags)
+
+    def has(self, *patterns):
+        """Test whether any subexpressions matches any of the patterns.  For example,
+         eqn.has(exp(t))
+         eqn.has(t)
+
+        """
+
+        return self.lhs.has(*patterns) or self.rhs.has(*patterns)
+
+    @property
+    def sympy(self):
+
+        # This should use sympy_equation.Eqn but this only works for
+        # Python-3.12.  The Eq class is a hack since it represents
+        # equality.
+
+        return Eq(self.lhs.sympy, self.rhs.sympy)

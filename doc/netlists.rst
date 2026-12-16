@@ -225,7 +225,7 @@ simulation (additional components can be drawn, see
   output resistance Ro (default 0) with controlling nodes Nip and Nim
   The common-mode voltage is with respect to node Nm.
 
-   `Ename Np Nm opamp Nip Nim Ad Ac Ro`
+   `Ename Np Nm opamp Nip Nim Ad [Ac=0] [Ro=0]`
 
 - Fully differential opamp with controlling nodes Nip and Nim, node
   Nocm to set the common-mode output voltage, differential open-loop
@@ -242,7 +242,7 @@ simulation (additional components can be drawn, see
   feedback resistance and :math:`R_g` is the external gain setting
   resistance.  See also :ref:`inamps`.
 
-   `Ename Np Nm inamp Nip Nim Nrp Nrm Ad Ac Rf`
+   `Ename Np Nm inamp Nip Nim Nrp Nrm Ad [Ac=0] [Rf=Rf]`
 
 - Current-controlled current source (CCVS) of current gain F.  The
   control current is defined as the current flowing through the control
@@ -260,9 +260,19 @@ simulation (additional components can be drawn, see
 
    `Hname Np Nm control H`
 
-- Ideal transformer (this even works at DC!) of turns ratio a = N_2 / N_1, where N_1 is the number of primary turns and N_2 is the number of secondary turns:
+- Ideal transformer (this even works at DC!) with Np primary turns and Ns secondary turns:
 
-   `TFname Np Nm Nip Nim a`
+   `TFname Nsp Nsm Npp Npm [Ns=1] [Np=1]`
+
+   `TFname Nsp Nsm Npp Npm scs [Ns=1] [Np=1]`
+
+- Three-winding transformer (this even works at DC!) with Np primary turns and Ns2 turns on the first secondary winding and Ns1 turns on the second secondary winding.  The sign of the number of turns determines the dot position, see :ref:`transformers`.
+
+   `TFname Ns2p Ns2m Ns1p Ns1m Npp Npm scss [Ns2=1] [Ns1=1] [Np=1]`
+
+- Four-winding transformer (this even works at DC!) with Np2 turns on the first primary winding, Np1 turns on the second primary winding, Ns2 turns on the first secondary winding, and Ns1 turns on the second secondary winding.  The sign of the number of turns determines the dot position, see :ref:`transformers`.
+
+   `TFname Ns2p Ns2m Ns1p Ns1m Np2p Np2m Np1p Np1m sscss [Ns2=1] [Ns1=1] [Np2=1] [Np1=1]`
 
 - Ideal gyrator of gyration resistance R
 
@@ -302,8 +312,7 @@ simulation (additional components can be drawn, see
 
 The activation-time argument defaults to zero.
 
-
-- Two-port
+- Two-port:
 
    `TPname Np Nm Nip Nim A A11 A12 A21 A22 V1a I1a`
 
@@ -756,10 +765,10 @@ The methods are:
 
 - `Zparams(N1p, N1m, N2p, N2m)` Returns the two-port Z-parameters matrix.  See :ref:`Z-parameters` and `twoport()`.
 
-- `ladder(N1p, N1m, N2p, N2m)` Returns an s-domain two-port model, for
+- `ladder(N1p, N1m, N2p, N2m)` Returns an s-domain `Ladder` two-port model, for
   circuits with a ladder toplogy, defined by nodes `N1p`, `N1m`,
   `N2p`, and `N2m`, where `V1 = V[N1p] - V[N1m]`, and `V2 = V[N2p] -
-  V[N2m]`.  Note, `N1m` has to be the same as `N2m`.
+  V[N2m]`.  Note, `N1m` has to be the same as `N2m`.  `None` is returned if a ladder network is not found.
 
 The `ladder()` method is useful for large circuits with an unbalanced ladder topology since it does not compute all the node voltages of the circuit and so is much faster than the other methods.  For example, consider the ladder network:
 

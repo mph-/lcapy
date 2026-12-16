@@ -424,6 +424,9 @@ class Superposition(SuperpositionDomain, ExprDict):
 
         result = {}
 
+        # Need a / c + b / c instead of (a + b) / c otherwise coeff fails.
+        expr1 = expr1.expand()
+
         # Extract DC components
         dc = expr1.sympy.coeff(tsym, 0)
         dc = ConstantDomainExpression(dc).as_quantity(self.quantity)
@@ -441,7 +444,11 @@ class Superposition(SuperpositionDomain, ExprDict):
             if is_ac(term, tsym):
                 eterm = expr(term).as_quantity(self.quantity)
                 p = eterm.phasor()
-                result[p.omega] = p
+                if p.omega in result:
+                    result[p.omega] += p
+                else:
+                    result[p.omega] = p
+
                 ac += eterm
 
         expr1 -= ac

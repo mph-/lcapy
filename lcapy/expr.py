@@ -3,7 +3,7 @@
 """This module provides the Expr class.  This attempts to create a
 consistent interface to SymPy's expressions.
 
-Copyright 2014--2024 Michael Hayes, UCECE
+Copyright 2014--2026 Michael Hayes, UCECE
 
 """
 
@@ -50,7 +50,7 @@ __all__ = ('expr', 'symbol', 'symbols', 'deg', 'rad',
            'equation', 'UnevaluatedExpr')
 
 
-class ExprPrint(object):
+class ExprPrint:
 
     @property
     def _pexpr(self):
@@ -168,7 +168,7 @@ class ExprPrint(object):
         return sym.repr(self)
 
 
-class ExprContainer(object):
+class ExprContainer:
 
     @property
     def expr(self):
@@ -210,7 +210,7 @@ class ExprContainer(object):
         return symbols
 
 
-class ExprMisc(object):
+class ExprMisc:
 
     def pdb(self):
         """Enter the python debugger."""
@@ -225,13 +225,16 @@ class ExprDict(ExprPrint, ExprContainer, ExprMisc, OrderedDict):
 
     def __getitem__(self, key):
 
-        # This is used for nodalanalysis to store results
-        # indexed by node name.
+        # This is used for nodalanalysis to store results indexed by
+        # node name or for meshanalysis to store results indexed by
+        # current name.
+
+        keys = self.keys()
+        if key in keys:
+             return super(ExprDict, self).__getitem__(key)
+        
         key2 = str(key)
-        try:
-            return super(ExprDict, self).__getitem__(key2)
-        except:
-            return super(ExprDict, self).__getitem__(key)
+        return super(ExprDict, self).__getitem__(key2)
 
     def __call__(self, *args, **kwargs):
         """Perform substitution/transformation on each element."""
@@ -241,6 +244,14 @@ class ExprDict(ExprPrint, ExprContainer, ExprMisc, OrderedDict):
             new[key] = expr(val)(*args, **kwargs)
         return self.__class__(new)
 
+    @property
+    def sympy(self):
+
+        new = {}
+        for key, val in self.items():
+            new[key] = val.sympy
+        return new
+    
     def evaluate(self):
         """Evaluate each element to convert to floating point.
         The keys are also converted if possible to handle
@@ -1867,17 +1878,19 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         except:
             pass
 
+        self.__ratfun = None
+
         if (self.var is None or self.has(sym.Derivative) or
                 self.has(sym.Integral)):
-            self.__ratfun = None
-        else:
+            return self.__ratfun
 
-            try:
-                # Note, this handles expressions that are products of
-                # rational functions and arbitrary delays.
-                self.__ratfun = Ratfun(self.sympy, self.var)
-            except:
-                self.__ratfun = None
+        try:
+            # Note, this handles expressions that are products of
+            # rational functions and arbitrary delays.
+            self.__ratfun = Ratfun(self.sympy, self.var)
+        except:
+            pass
+
         return self.__ratfun
 
     def _ratfun_check(self):
@@ -2340,6 +2353,9 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             def dirac(arg):
                 return np.inf if arg == 0.0 else 0.0
 
+            def comb(arg, T):
+                return np.inf if arg % T == 0.0 else 0.0
+
             def unitimpulse(arg):
                 return 1.0 if arg == 0 else 0.0
 
@@ -2387,7 +2403,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                                'sincu': sincu, 'psinc': psinc,
                                'rect': rect, 'tri': tri, 'trap': trap,
                                'ramp': ramp, 'rampstep': rampstep,
-                               'sqrt': sqrt, 'exp': exp, 'sign': sign},
+                               'sqrt': sqrt, 'exp': exp, 'sign': sign,
+                               'comb': comb},
                               "scipy", "numpy", "math", "sympy"])
 
             def func(arg):
@@ -2409,7 +2426,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                     result = complex(expr.limit(var, arg))
                 # u(t) -
                 if np.isinf(result):
-                    result = complex(sym.simplify(expr).limit(var, arg))
+                    try:
+                        result = complex(sym.simplify(expr).limit(var, arg))
+                    except NotImplementedError:
+                        # comb() fails on limit
+                        pass
                 return result
 
             try:
@@ -2666,7 +2687,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         return self.__class__(rest), self.__class__(deltaexpr)
 
-    def simplify(self, force=False, **kwargs):
+    def simplify(self, force=False, replace_undefs=False, **kwargs):
         """Simplify expression.
 
         This throws the kitchen sink at the problem but can be slow.
@@ -2675,17 +2696,25 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         has no effect.  Use `expr.simplify().simplify(force=True)` to
         force a second round of simplification.
 
-        See also simplify_terms and simplify_factors."""
+        If replace_undefs is True then undefined functions are
+        replaced with symbols to improve simplifications.  After
+        simplification, the symbols are replaced with the undefined
+        functions.  For example, `v(t)` is replaced with `v`.  Use
+        with caution.
+        
+        See also simplify_terms and simplify_factors.
+
+        """
 
         if not force and hasattr(self, '_simplified'):
             return self
 
-        if self.has(AppliedUndef) and not \
+        if replace_undefs and self.has(AppliedUndef) and not \
            (self.has(sym.Integral) or self.has(sym.Derivative)):
-            # This might be dodgy...  It replaces v(t) with v to help
+            # This can be dodgy...  It replaces v(t) with v to help
             # simplification and then replaces v with v(t) at the end.
             # It cannot be used for Integral or Derivative since
-            # the dependence is lost.
+            # the dependence is lost.  Similarly, canonical(X(f)) -> X(f)
 
             new, defs = self.remove_undefs(return_mappings=True)
             ret = new.simplify(**kwargs).subs(defs)
@@ -3019,7 +3048,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         else:
             return _wrap_dict(roots)
 
-    def roots(self, aslist=False, pairs=False):
+    def roots(self, aslist=False, pairs=False, numerical=None):
         """Return roots of expression as a dictionary.  Note this may not find
         them all.  In particular, if the rational function has a
         degree of five or higher.
@@ -3030,15 +3059,18 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         If `aslist` is True, return roots as list.
 
+        If `numerical` is True, compute the roots numerically if there
+        are no free symbols in the expression apart from the domain variable.
+
         """
 
         if self._ratfun is None:
             roots = {}
         else:
-            roots = self._ratfun.roots()
+            roots = self._ratfun.roots(numerical=numerical)
         return self._fmt_roots(roots, aslist, pairs)
 
-    def zeros(self, aslist=False, pairs=False):
+    def zeros(self, aslist=False, pairs=False, numerical=None):
         """Return zeros of expression as a dictionary Note this may not find
         them all.  In particular, if the denominator of the rational
         function has a degree of five or higher.
@@ -3053,20 +3085,22 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         If `aslist` is True, return zeros as list.
 
+        If `numerical` is True, compute the zeros numerically if there
+        are no free symbols in the expression apart from the domain variable.
         """
 
         if self._ratfun is None:
-            return self.N.roots(aslist, pairs)
+            return self.N.roots(aslist, pairs, numerical=numerical)
 
         try:
             zeros = self._zeros
         except AttributeError:
-            zeros = self._ratfun.zeros()
+            zeros = self._ratfun.zeros(numerical=numerical)
             self._zeros = zeros
 
         return self._fmt_roots(zeros, aslist, pairs)
 
-    def poles(self, aslist=False, damping=None, pairs=False):
+    def poles(self, aslist=False, damping=None, pairs=False, numerical=None):
         """Return poles of expression as a dictionary.  Note this may not find
         them all.  In particular, if the denominator of the rational
         function has a degree of five or higher.
@@ -3087,6 +3121,9 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         If `aslist` is True, return poles as list.
 
+        If `numerical` is True, compute the poles numerically if there
+        are no free symbols in the expression apart from the domain variable.
+        
         """
 
         ratfun = self._ratfun
@@ -3097,7 +3134,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         try:
             poles = self._poles
         except AttributeError:
-            poles = ratfun.poles(damping=damping)
+            poles = ratfun.poles(damping=damping, numerical=numerical)
             self._poles = poles
 
         polesdict = {}
@@ -3698,7 +3735,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         """
 
-        from .sympy import expr
+        from .expr import expr
 
         var0 = expr(var0)
         expr = approximate_pade(self.sympy, var=self.var,
@@ -3710,7 +3747,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         """Approximate expression using a Taylor series
         around `self.var = var0` to degree `degree`."""
 
-        from .sympy import expr
+        from .expr import expr
 
         var0 = expr(var0)
         expr = approximate_taylor(self.sympy, var=self.var,
@@ -4206,6 +4243,7 @@ def expr(arg, var=None, override=False, units=None, **assumptions):
     # TODO: convert expr('x(t)') into Function('x')(t)
 
     from .sequence import Sequence
+    from .equation import Equation
 
     if arg is None:
         return arg
@@ -4217,8 +4255,12 @@ def expr(arg, var=None, override=False, units=None, **assumptions):
         if units is not None:
             new.units = units
         return new
+
     if isinstance(arg, Sequence):
         return arg
+
+    if isinstance(arg, Equation):
+        return arg    
 
     if not isinstance(arg, str) and hasattr(arg, '__iter__'):
         return exprcontainer(arg, **assumptions)

@@ -134,7 +134,7 @@ class dtsign(sym.Function):
 
 
 class sincn(sym.Function):
-    """Normalized sinc function :math:`\sin(\pi x)/(\pi x)`."""
+    r"""Normalized sinc function :math:`\sin(\pi x)/(\pi x)`."""
 
     @classmethod
     def eval(cls, val):
@@ -156,7 +156,7 @@ class sincn(sym.Function):
 
 
 class sincu(sym.Function):
-    """Unnormalized sinc function :math:`\sin(x)/(x)`."""
+    r"""Unnormalized sinc function :math:`\sin(x)/(x)`."""
 
     @classmethod
     def eval(cls, val):
@@ -177,7 +177,7 @@ class sincu(sym.Function):
 
 
 class psinc(sym.Function):
-    """Periodic sinc function :math:`\sin(M * pi * x)/(M * sin(pi * x))`."""
+    r"""Periodic sinc function :math:`\sin(M * pi * x)/(M * sin(pi * x))`."""
 
     @classmethod
     def eval(cls, M, val):
@@ -314,3 +314,20 @@ class rampstep(sym.Function):
 
         x = self.args[0]
         return ramp(x) - ramp(x - 1)
+
+
+class comb(sym.Function):
+    r"""Dirac delta comb of period T"""
+
+    @classmethod
+    def eval(cls, val, T):
+        pass
+
+    def rewrite(self, *args, **hints):
+
+        x = self.args[0]
+        T = self.args[1]
+
+        m = sym.symbols('m')
+
+        return sym.Sum(sym.DiracDelta(x - m * T), (m, -sym.oo, sym.oo))

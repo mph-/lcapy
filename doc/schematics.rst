@@ -472,6 +472,7 @@ The supported chips are:
  - `chip7777`
  - `chip8181`
  - `chip8888`
+ - `amp`
  - `buffer`
  - `inverter`
  - `regulator`
@@ -510,6 +511,9 @@ The supported chips are:
    :width: 5cm
 
 .. image:: examples/schematics/Ubuffer.png
+    :width: 5cm
+
+.. image:: examples/schematics/Uamp.png
     :width: 5cm
 
 
@@ -717,28 +721,76 @@ Switches can be mirrored and inverted, for example:
    :width: 8cm
 
 
+.. _transformers:
+
 Transformers
 ------------
+
+The position of the dots is determined by the sign of the number of turns.  If the number of turns is positive, the dot is drawn at the top.  Otherwise it is drawn at the bottom.  The style of transformer is controlled by a keyword.  For a two winding transformer this is scs and for a three winding transformer this is scss.  This denotes a single primary winding with two single secondary windings.  In the future, tapped windings may be added.
 
 .. literalinclude:: examples/schematics/TF1.sch
 
 .. image:: examples/schematics/TF1.png
-   :width: 1.4cm
-
-.. literalinclude:: examples/schematics/TFcore1.sch
-
-.. image:: examples/schematics/TFcore1.png
-   :width: 1.4cm
+   :width: 1.6cm
 
 .. literalinclude:: examples/schematics/TFtap1.sch
 
 .. image:: examples/schematics/TFtap1.png
    :width: 3cm
 
+The number of winding turns is shown with the `turns` attribute.
+
+.. literalinclude:: examples/schematics/TF4.sch
+
+.. image:: examples/schematics/TF4.png
+   :width: 2.6cm
+
+
+Cores are drawn with the `core` attribute.  This can be `True`, 'one', or 'two'.  'one' draws one core line; 'two' draws two core lines.
+
+.. literalinclude:: examples/schematics/TFcore1.sch
+
+.. image:: examples/schematics/TFcore1.png
+   :width: 1.6cm
+
 .. literalinclude:: examples/schematics/TFtapcore1.sch
 
 .. image:: examples/schematics/TFtapcore1.png
-   :width: 3cm
+   :width: 3.2cm
+
+Here are some examples of two winding transformers.
+
+.. literalinclude:: examples/schematics/TF2w.sch
+
+
+.. image:: examples/schematics/TF2w.png
+   :width: 5cm
+
+Other configurations can be achieved by inverting or mirroring.
+
+.. literalinclude:: examples/schematics/TF2wi.sch
+
+
+.. image:: examples/schematics/TF2wi.png
+   :width: 5cm
+
+
+Here are some examples of three winding transformers.
+
+.. literalinclude:: examples/schematics/TF4w.sch
+
+
+.. image:: examples/schematics/TF4w.png
+   :width: 10cm
+
+
+Other configurations can be achieved by inverting or mirroring.
+
+.. literalinclude:: examples/schematics/TF4wi.sch
+
+
+.. image:: examples/schematics/TF4wi.png
+   :width: 10cm
 
 
 Transistors
@@ -816,16 +868,18 @@ There are many kinds of MOSFET:
 
 Bipolar transistors have the following attributes:
 
-- `bodydiode`
+- `bodydiode` show body diode
 
 - `schottky base`
 
 
 MOSFET transistors have the following attributes:
 
-- `bodydiode`
+- `arrowmos` show arrow on the source
 
-- `arrowmos`
+- `bodydiode` show body diode
+
+- `bulksource` connect bulk input to source
 
 - `ferroel gate` ferroelectric gate
 
@@ -2102,6 +2156,18 @@ If this file is called `pic4-demo.tex`, a PDF file can be produced using:
 
           $ schtex pic4.sch pic4.pgf
           $ pdflatex pic4-demo
+
+Note, this requires the LaTeX circuitikz package:
+
+.. code:: latex
+
+          \usepackage{circuitikz}
+
+Sometimes it is also necessary to add:
+
+.. code:: latex
+
+          \usetikzlibrary{fit, shapes, arrows, patterns, decorations.text, decorations.markings}
 
 
 Drawing tips

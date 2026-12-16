@@ -4,7 +4,7 @@ PNGFILES = $(PYFILES:.py=.png)
 all: $(PNGFILES)
 
 %.png: %.py
-	cd $(dir $@); ipython --matplotlib=gtk3 $(notdir $<)
+	cd $(dir $@); ipython  $(notdir $<)
 
 clean:
 	-rm $(PNGFILES)

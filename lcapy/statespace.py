@@ -1,17 +1,19 @@
 """This module defines the StateSpace class for representing a linear
 continuous time-invariant system as a state-space model.
 
-Copyright 2021--2023 Michael Hayes, UCECE
+Copyright 2021--2026 Michael Hayes, UCECE
 
 """
 
 from .sexpr import LaplaceDomainExpression
 from .cache import cached_property
 from .matrix import Matrix
+from .cmatrix import ConstantDomainMatrix
 from .smatrix import LaplaceDomainMatrix
 from .tmatrix import TimeDomainMatrix
 from .nmatrix import DiscreteTimeDomainMatrix
 from .statespacebase import StateSpaceBase
+from .cexpr import cexpr
 from .texpr import texpr
 from .equation import Equation
 from .sym import ssym, tsym
@@ -51,8 +53,8 @@ class StateSpace(StateSpaceBase):
     def x0(self):
         """State variable initial value vector."""
         if self._x0 is None:
-            self._x0 = TimeDomainMatrix([texpr('x_0_%d(t)' % i) for i in
-                                         range(self.Nx)])
+            self._x0 = ConstantDomainMatrix([cexpr('x_0_%d' % i) for i in
+                                             range(self.Nx)])
         return self._x0
 
     @property
@@ -269,16 +271,12 @@ class StateSpace(StateSpaceBase):
         Cd = (Minv.T * self.C.T).T
         Dd = self.D + alpha * self.C * Bd
 
-        ud = self._u.discretize(drop_dt=True)
-        yd = self._y.discretize(drop_dt=True)
-        xd = self._x.discretize(drop_dt=True)
-        x0d = self._x0.discretize(drop_dt=True)
+        ud = yd = xd = x0d = None
 
-        return DTStateSpace(Ad, Bd, Cd, Dd,
-                            DiscreteTimeDomainMatrix(ud),
-                            DiscreteTimeDomainMatrix(yd),
-                            DiscreteTimeDomainMatrix(xd),
-                            DiscreteTimeDomainMatrix(x0d))
+        if self._u is not None:
+            ud = DiscreteTimeDomainMatrix(self._u.discretize(drop_dt=True))
+
+        return DTStateSpace(Ad, Bd, Cd, Dd, ud, yd, xd, x0d)
 
     def discretize(self, method='bilinear', alpha=0.5):
         """Convert to a discrete-time state space approximation.
@@ -297,6 +295,15 @@ class StateSpace(StateSpaceBase):
             return self.generalized_bilinear_transform(1)
         else:
             raise ValueError('Unsupported method %s' % method)
+
+    def zero_state_response(self, u=None):
+        """Return zero state response for input u (this assumes
+        the initial conditions are zero)."""
+
+        u = self._make_input(u)
+        U = u.LT()
+
+        return (self.G * U).ILT()
 
     @classmethod
     def from_circuit(cls, cct, node_voltages=None, branch_currents=None):

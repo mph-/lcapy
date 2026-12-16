@@ -137,7 +137,7 @@ class TimeDomainExpression(TimeDomain, Expr):
         return PhasorDomainExpression.from_time(self, **assumptions)
 
     def FT(self, var=None, evaluate=True, **assumptions):
-        """Attempt Fourier transform.
+        r"""Attempt Fourier transform.
 
         X(f) = \int_{-\infty} ^ {\infty} x(t) exp(-j 2\pi f t) dt."""
 
@@ -154,12 +154,19 @@ class TimeDomainExpression(TimeDomain, Expr):
                 'Time-domain expression has %s.  Substitute with another symbol, say %s0' % (var, var))
 
         assumptions = self.assumptions.merge_and_infer(self, **assumptions)
-        result = fourier_transform(
+        sresult = fourier_transform(
             self.expr, self.var, fsym, evaluate=evaluate)
-        result = self.change(result, domain='fourier',
+
+        sresult = sresult.expand(diracdelta=True, wrt=fsym)
+
+        result = self.change(sresult, domain='fourier',
                              units_scale=uu.s, **assumptions)
-        result = result(var)
-        result = result.expand(diracdelta=True, wrt=var)
+
+        # Change variable
+        if var.sympy != fsym:
+            result = result(var)
+
+        # This has a lot of overhead, is it worthwhile?
         result = result.simplify()
         return result
 
@@ -286,14 +293,14 @@ class TimeDomainExpression(TimeDomain, Expr):
         method is `impulse-invariance` and there is no scaling.  This
         uses:
 
-        : math: `x[n] = x(n \Delta t)`
+        : math: `x[n] = x(n \\Delta t)`
 
         For other quantities, the default method is `bilinear', and
         the result is scaled by the sampling interval (`Delta t`) as
         is common for the discrete-time impulse response of digital
         filters:
 
-        : math: `h[n] = \Delta t h_c(n \Delta t)`
+        : math: `h[n] = \\Delta t h_c(n \\Delta t)`
 
         The methods are: 'impulse-invariance' 'bilinear', 'tustin',
         'trapezoidal' 'generalized-bilinear', 'gbf' controlled by the

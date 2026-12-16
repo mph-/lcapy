@@ -1,6 +1,6 @@
 """This module defines the Cpt class used for drawing schematics.
 
-Copyright 2024--2025 Michael Hayes, UCECE
+Copyright 2024--2026 Michael Hayes, UCECE
 """
 
 from warnings import warn
@@ -85,9 +85,9 @@ class Cpt(object):
                  'pinnames', 'pinnodes', 'pindefs', 'outside',
                  'pinmap', 'kind', 'wire', 'ignore', 'style', 'nosim',
                  'nowires', 'nolabels', 'steps', 'free', 'fliplr', 'flipud',
-                 'nodots', 'draw_nodes', 'label_nodes', 'nodraw',
+                 'nodots', 'turns', 'draw_nodes', 'label_nodes', 'nodraw',
                  'mirrorinputs', 'autoground', 'xoffset', 'yoffset',
-                 'anchor', 'def', 'nodes', 'shape')
+                 'anchor', 'def', 'nodes', 'shape', 'core', 'bulksource')
     label_opt_keys = ('label_values', 'label_ids', 'annotate_values',
                       'label_style', 'label_flip', 'label_value_style')
     color_keys = ('blue', 'cyan', 'magenta', 'yellow', 'green',
@@ -130,6 +130,7 @@ class Cpt(object):
     # Auxiliary nodes are used for finding the centre of the shape or
     # to define a bounding box.
     auxiliary = {}
+    misc = {}
     required_auxiliary = ('mid', )
     directive = False
     place = True
@@ -144,6 +145,13 @@ class Cpt(object):
 
     def __init__(self, sch, namespace, name, cpt_type, cpt_id, string,
                  opts_string, node_names, keyword, *args):
+
+        # This class is used in two phases:
+        # Phase 1:
+        #   1. Nodes are determined
+        #   2. Unreferenced nodes are pruned
+        # Phase 2:
+        #   1. The node positions are computed
 
         self.sch = sch
         self.type = cpt_type
@@ -171,9 +179,17 @@ class Cpt(object):
                 self.labels.add(key, val)
 
         # List of node names specified as component arguments.  For example,
-        # given R 1 2, node_names = ['1', '2'].
-        # The ordering of this list is important.
-        self.node_names = list(node_names)
+        # given R 1 2, explicit_node_names = ['1', '2'].
+        # Filter out nodes that are not drawn.  For example, the
+        # ground node of an Eopamp.
+
+        self.explicit_node_names = []
+        self.explicit_pinnames = []
+        for pinname, node_name in zip(self.node_pinnames,
+                                      node_names):
+            if pinname != '':
+                self.explicit_node_names.append(node_name)
+                self.explicit_pinnames.append(pinname)
 
         prefix = self.name + '.'
 
@@ -226,7 +242,7 @@ class Cpt(object):
         # 5. relative ref     R1 1 ._2   or  R1 1 R1._2
         # Note R1 1 ._2 gets converted to R1 1 R1._2 before this is called.
 
-        for node_name in self.node_names:
+        for node_name in self.explicit_node_names:
 
             fields = node_name.split('.')
             # Case 1
@@ -256,7 +272,7 @@ class Cpt(object):
                     (basename, cpt_name, self, known_pins))
 
         self.relative_node_names = []
-        for name in self.node_names:
+        for name in self.explicit_node_names:
             fields = name.split('.')
             if len(fields) < 2:
                 continue
@@ -267,12 +283,12 @@ class Cpt(object):
 
         from .shape import Shape
 
-        self.allpins = self.pins.copy()
+        self.allpins = self.tpins.copy()
         self.allpins.update(self.auxiliary)
 
         prefix = self.name + '.'
         pin_node_names = []
-        for pin in self.pins.keys():
+        for pin in self.tpins.keys():
             pin_node_names.append(prefix + pin)
 
         self.pindefs = self.parse_pindefs()
@@ -297,7 +313,7 @@ class Cpt(object):
         attribute_node_names = []
         if isinstance(self, Shape):
             for opt in self.node_opts():
-                if opt[0] not in self.node_names:
+                if opt[0] not in self.explicit_node_names:
                     attribute_node_names.append(prefix + opt[0])
 
         self.attribute_node_names = attribute_node_names
@@ -306,14 +322,14 @@ class Cpt(object):
         for alias in self.aliases:
             alias_node_names.append(prefix + alias)
 
-        self.all_node_names = self.required_node_names + \
+        self.all_node_names = self.explicit_node_names + \
             self.auxiliary_node_names + pin_node_names + \
             attribute_node_names + alias_node_names
 
         # Create dictionary of pinnames sharing the same relative
         # coords (pinname aliases).
         coords = {}
-        for pinname, coord in self.pins.items():
+        for pinname, coord in self.tpins.items():
             if coord not in coords:
                 coords[coord] = [pinname]
             else:
@@ -431,6 +447,10 @@ class Cpt(object):
         return self.boolattr('nolabels')
 
     @property
+    def turns(self):
+        return self.boolattr('turns')
+
+    @property
     def wire(self):
         return self.boolattr('wire')
 
@@ -527,6 +547,11 @@ class Cpt(object):
     def style(self):
         return self.opts.get('style', None)
 
+    @property
+    def bulksource(self):
+        return self.boolattr('bulksource')
+
+
     def R(self, angle_offset=0):
         """Return rotation matrix"""
         angle = self.angle + angle_offset
@@ -543,36 +568,53 @@ class Cpt(object):
         return array(((cos(t), sin(t)),
                          (-sin(t), cos(t))))
 
-    @property
-    def required_node_names(self):
-        """Subset of node_names.  This filters out nodes that are not
-        drawn.  For example, the ground node of an Eopamp is not drawn."""
-
-        # The node_pinnames tuple specifies the required nodes.
-        node_names = []
-        for pinname, node_name in zip(self.node_pinnames, self.node_names):
-            if pinname != '':
-                node_names.append(node_name)
-        return node_names
-
     def node(self, pinname):
         """Return node by pinname"""
 
         if pinname in self.aliases:
             pinname = self.aliases[pinname]
 
-        if pinname in self.node_pinnames:
-            index = self.node_pinnames.index(pinname)
-            node_name = self.node_names[index]
+        if pinname in self.explicit_pinnames:
+            index = self.explicit_pinnames.index(pinname)
+            node_name = self.explicit_node_names[index]
         else:
             node_name = self.name + '.' + pinname
 
         try:
             return self.sch.nodes[node_name]
         except KeyError:
-            known_pins = ', '.join(self.pins.keys())
+            known_pins = ', '.join(self.tpins.keys())
             raise ValueError('Unknown pinname %s for `%s`, known pins: %s' %
                              (pinname, self, known_pins))
+
+    @property
+    def tpins(self):
+
+        return self.tweak_pins(self.pins)
+
+    def tweak_pins(self, pins, mirror=False):
+
+        invert = self.invert
+        mirror = self.mirror ^ mirror
+        newpins = {}
+
+        for key, parts in pins.items():
+
+            l, x, y = parts
+
+            if mirror:
+                y = -y
+            if invert:
+                x = -x
+                if l == '':
+                    pass
+                elif l[0] == 'l':
+                    l = 'r' + l[1:]
+                elif l[0] == 'r':
+                    l = 'l' + l[1:]
+
+            newpins[key] = (l, x, y)
+        return newpins
 
     def pinpos(self, pinname):
         """Return pinpos by pinname"""
@@ -615,9 +657,9 @@ class Cpt(object):
             if node in self.aliases:
                 node = self.aliases[node]
 
-            if node not in self.pins:
+            if node not in self.tpins:
                 raise ValueError('Unknown pin %s in %s.  Known pins: %s' %
-                                 (node, key, ', '.join(self.pins)))
+                                 (node, key, ', '.join(self.tpins)))
             parts.append(val)
             opts.append(parts)
         return opts
@@ -634,14 +676,9 @@ class Cpt(object):
 
         # Perhaps determine coords here as well and cache them?
 
-        # The ordering of the first nodes is important.
-        # These must match with the electrical nodes.
-        # FIXME: there can be duplicates but cannot use a set to
-        # remove them since this will change the ordering.
-        node_names = self.all_node_names
-
+        # Prune unreferenced nodes
         rnodes = []
-        for n in node_names:
+        for n in self.all_node_names:
             if n in self.sch.nodes:
                 rnodes.append(self.sch.nodes[n])
         self._nodes = rnodes
@@ -658,9 +695,9 @@ class Cpt(object):
         rpins = []
         for node in self.nodes:
             node_name = node.name
-            if node_name in self.node_names:
-                index = self.node_names.index(node_name)
-                pinname = self.node_pinnames[index]
+            if node_name in self.explicit_node_names:
+                index = self.explicit_node_names.index(node_name)
+                pinname = self.explicit_pinnames[index]
             elif node_name in self.sch.nodes:
                 pinname = node_name.split('.')[-1]
                 if pinname in self.aliases:
@@ -723,6 +760,7 @@ class Cpt(object):
         return (node1.pos + node2.pos) * 0.5
 
     def draw_args(self, opts, **kwargs):
+        """Return args used for drawing lines"""
 
         # Color keys are passed to both draw_args and cpt_args to
         # ensure wires are coloured.
@@ -732,13 +770,14 @@ class Cpt(object):
         return opts.as_list(allow=allow_keys, **kwargs)
 
     def cpt_args(self, opts, **kwargs):
+        """Return args used for drawing components"""
 
         ignore_keys = self.special_keys + self.linestyle_keys
 
         return opts.as_list(ignore_keys, **kwargs)
 
     def draw_cptnode(self, pos, cpt='', args='', dargs='', label=''):
-        """Create a string to draw a tikz node containing a circuitikz
+        r"""Create a string to draw a tikz node containing a circuitikz
         component `cpt` at position `pos`. `args` is a list or string
         of the node options; `dargs` is a list or string of the draw
         options.  `label` is an optional label.
@@ -774,7 +813,7 @@ class Cpt(object):
         return s
 
     def draw_cpt(self, pos1, pos2, cpt='', args='', dargs=''):
-        """Create a string to draw a circuitikz component `cpt` between
+        r"""Create a string to draw a circuitikz component `cpt` between
         positions `pos1` and `pos2`. `args` is a list or string of the
         component options; `dargs` is a list or string of the draw options.
 
@@ -805,12 +844,14 @@ class Cpt(object):
 
     def draw_path(self, points, style='', join='--', closed=False, dargs=None):
 
+        if dargs is None:
+            dargs = self.draw_args(self.opts)
+            dargs.extend(self.opts.as_list(allow=['fill']))
+
         path = (' %s ' % join).join(['(%s)' % point for point in points])
         if closed:
             path += ' %s cycle' % join
 
-        if dargs is None:
-            dargs = self.draw_args(self.opts)
         if style != '':
             dargs.append(style)
         dargs = ', '.join([arg for arg in dargs if arg != ''])
@@ -1155,7 +1196,7 @@ class Cpt(object):
         if self.implicit_key(self.opts):
             return
 
-        for m, node_name in enumerate(self.required_node_names):
+        for m, node_name in enumerate(self.explicit_node_names):
             if node_name != '0':
                 continue
 
@@ -1165,7 +1206,7 @@ class Cpt(object):
             new_node.implicit = True
             new_node.implicit_symbol = autoground
 
-            self.node_names[m] = new_node.name
+            self.explicit_node_names[m] = new_node.name
             self.sch.nodes[new_node.name] = new_node
 
             index = self.all_node_names.index(node_name)
@@ -1233,7 +1274,7 @@ class Cpt(object):
             new_node.implicit_symbol = kind
             new_node.implicit = True
             new_node.pinpos = self.pinpos(node_name)
-            self.node_names[m] = new_node.name
+            self.explicit_node_names[m] = new_node.name
             self.nodes[m] = new_node
             self.sch.nodes[new_node.name] = new_node
 
@@ -1247,7 +1288,7 @@ class Cpt(object):
             if implicit in self.supply_positive_keys:
                 m = 0
             else:
-                m = len(self.node_names) - 1
+                m = len(self.explicit_node_names) - 1
             new_node = split_nodes1(m, implicit)
 
             label = self.opts.pop('label', None)
@@ -1263,7 +1304,7 @@ class Cpt(object):
                     new_node.opts.add(opt + '=' + val)
 
         # New syntax, look for .p.implicit, .p.ground, etc.
-        for m, node_name in enumerate(self.required_node_names):
+        for m, node_name in enumerate(self.explicit_node_names):
             node = self.sch.nodes[node_name]
             implicit = self.implicit_key(node.opts)
             if implicit:
