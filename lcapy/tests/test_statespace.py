@@ -148,3 +148,18 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(np.allclose(ssb.Wo.numpy, H),
                          True, "Hankel singular values")
         self.assertEqual(ss.eigenvalues, [-1, -2], "eigen values")
+
+    def test_from_ba(self):
+        """Check from_ba gives the same result as from_transfer_function_coeffs"""
+
+        b = (1, 2)
+        a = (1, 3, 4)
+
+        for cls in (StateSpace, DTStateSpace):
+            for form in ('CCF', 'OCF', 'DCF'):
+                ss1 = cls.from_ba(b, a, form=form)
+                ss2 = cls.from_transfer_function_coeffs(b, a, form=form)
+                self.assertEqual(ss1.A, ss2.A, "A %s %s" % (cls.__name__, form))
+                self.assertEqual(ss1.B, ss2.B, "B %s %s" % (cls.__name__, form))
+                self.assertEqual(ss1.C, ss2.C, "C %s %s" % (cls.__name__, form))
+                self.assertEqual(ss1.D, ss2.D, "D %s %s" % (cls.__name__, form))

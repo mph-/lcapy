@@ -86,7 +86,7 @@ class StateSpaceBase(object):
         'CCF' for the controllable canonical form.
 
         """
-        return cls.from_transfer_function_coeffs(cls, b, a, form)
+        return cls.from_transfer_function_coeffs(b, a, form)
 
     @classmethod
     def from_transfer_function_coeffs(cls, b, a, form='CCF'):
