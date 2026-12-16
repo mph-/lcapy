@@ -2905,14 +2905,12 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         return result
 
     def drop_dt(self):
-        """Replace V(n * dt) with V(n)"""
 
-        return self
+        raise NotImplementedError('Method not applicable for this expression')
 
     def next_timestep(self):
-        """Replace n with n + 1"""
 
-        return self
+        raise NotImplementedError('Method not applicable for this expression')
 
     def integrate(self, arg=None, **kwargs):
         """Integrate expression.
