@@ -79,11 +79,13 @@ class StateSpaceBase(object):
     @classmethod
     def from_ba(cls, b, a, form='CCF'):
         """Create state-space representation from transfer function
-        specified with numerator and denominator coefficients.
+        specified with numerator (b) and denominator (a) coefficients.
 
-         Note, state-space representations are not unique and are
-        determined by the `form` argument.  Currently this can be
-        'CCF' for the controllable canonical form.
+        State-space representations are not unique and are
+        determined by the `form` argument.  Currently, this can be
+        'CCF' for the controllable canonical form,
+        'OCF' for the observable canonical form, and
+        'DCF' for the diagonal canonical form.
 
         """
         return cls.from_transfer_function_coeffs(b, a, form)
@@ -91,11 +93,13 @@ class StateSpaceBase(object):
     @classmethod
     def from_transfer_function_coeffs(cls, b, a, form='CCF'):
         """Create state-space representation from transfer function
-        specified with numerator and denominator coefficients.
+        specified with numerator (b) and denominator (a) coefficients.
 
-         Note, state-space representations are not unique and are
-        determined by the `form` argument.  Currently this can be
-        'CCF' for the controllable canonical form.
+         State-space representations are not unique and are
+         determined by the `form` argument.  Currently, this can be
+        'CCF' for the controllable canonical form,
+        'OCF' for the observable canonical form, and
+        'DCF' for the diagonal canonical form.
 
         """
 
@@ -112,6 +116,9 @@ class StateSpaceBase(object):
 
     @classmethod
     def from_ba_CCF(cls, b, a):
+        """Create state-space representation from transfer function
+        specified with numerator (b) and denominator (a) coefficients
+        using the controllable canonical form (CCF)."""
 
         b = list(b)
         a = list(a)
@@ -152,6 +159,9 @@ class StateSpaceBase(object):
 
     @classmethod
     def from_ba_OCF(cls, b, a):
+        """Create state-space representation from transfer function
+        specified with numerator (b) and denominator (a) coefficients
+        using the observable canonical form (OCF)."""
 
         # Aobs = Acon.T
         # Bobs = Ccon.T
@@ -197,6 +207,9 @@ class StateSpaceBase(object):
 
     @classmethod
     def from_ba_DCF(cls, b, a):
+        """Create state-space representation from transfer function
+        specified with numerator (b) and denominator (a) coefficients
+        using the diagaonal canonical form (DCF)."""
 
         from .sexpr import tf
 
@@ -357,6 +370,7 @@ class StateSpaceBase(object):
 
     @cached_property
     def is_symbolic(self):
+        """True if system is symbolic."""
 
         return ((self.A.symbols != {}) or (self.B.symbols != {}) or
                 (self.C.symbols != {}) or (self.D.symbols != {}))
