@@ -40,7 +40,7 @@ class DTStateSpace(StateSpaceBase):
 
     @cached_property
     def xnext(self):
-        """Time derivative of state variable vector."""
+        """State variable vector at the next time step, x[n + 1]."""
         return self.x.next_timestep()
 
     @property
