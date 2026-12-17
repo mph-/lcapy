@@ -47,14 +47,17 @@ class NetfileMixin(object):
         if name is None:
             return self._netfile_add(filename, self.namespace)
 
-        namespace = self.namespace
-        self.namespace = name + '.' + namespace
         if name in self.subnetlists:
             warn('Overriding subnetlist %s with %s for %s' %
                  (self.subnetlists[name], filename, name))
+
+        namespace = self.namespace
+        self.namespace = name + '.' + namespace
+        try:
+            ret = self._netfile_add(filename, self.namespace)
+        finally:
+            self.namespace = namespace
         self.subnetlists[name] = filename
-        ret = self._netfile_add(filename, self.namespace)
-        self.namespace = namespace
         return ret
 
     def _parse(self, string, namespace=''):
