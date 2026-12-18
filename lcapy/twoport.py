@@ -974,7 +974,7 @@ class BMatrix(TwoPortMatrix):
     def reverse_transadmittance(self):
         """Return I1 / V2 for V1 = 0 with independent sources killed."""
 
-        return LaplaceDomainAdmittance(-1 / self._B12)
+        return LaplaceDomainAdmittance(1 / self._B12)
 
     @classmethod
     def Zseries(cls, Zval):
@@ -1134,16 +1134,16 @@ class BMatrix(TwoPortMatrix):
     def Lsection(cls, Z1, Z2):
 
         Y = 1 / Z2
-        return cls(((1 + Y * Z1, -Z1),
-                    (-Y, 1)))
+        return cls(((1, -Z1),
+                    (-Y, 1 + Y * Z1)))
         # return cls.Zseries(Z1).chain(cls.Zshunt(Z2))
 
     @classmethod
     def Tsection(cls, Z1, Z2, Z3):
 
         Y = 1 / Z2
-        return cls(((1 + Y * Z1, -Z1 - Z3 * (1 + Y * Z1)),
-                    (-Y, 1 + Y * Z3)))
+        return cls(((1 + Y * Z3, -Z1 - Z3 - Z1 * Z3 * Y),
+                    (-Y, 1 + Y * Z1)))
         # return cls.Lsection(Z1, Z2).chain(cls.Zseries(Z3))
 
     @classmethod
@@ -1534,7 +1534,7 @@ class ZMatrix(TwoPortMatrix):
     @property
     def Igain21(self):
         """Reverse current gain"""
-        return LaplaceDomainTransferFunction(-self._Z21 / self._Z11)
+        return LaplaceDomainTransferFunction(-self._Z12 / self._Z11)
 
     @classmethod
     def Lsection(cls, Z1, Z2):
