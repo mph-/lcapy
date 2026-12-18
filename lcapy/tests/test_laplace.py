@@ -155,3 +155,29 @@ class LcapyTester(unittest.TestCase):
         a = expr('x(t)', causal=True).convolve(expr('g(t)', causal=True,
                                                     commutate=True))
         self.assertEqual(a(s), expr('X(s) * G(s)'), "X(s) * G(s)")
+
+    def test_inverse_laplace_repeated_complex_poles(self):
+        """Check inverse Laplace transforms with repeated complex poles"""
+
+        from sympy import exp, expand
+
+        # The expected values are from tables of Laplace transforms.
+        # Compare as exponentials since the form of the result can differ.
+        for e, result in (
+                ('1 / (s**2 + 4)**2',
+                 '(sin(2 * t) - 2 * t * cos(2 * t)) * u(t) / 16'),
+                ('s**2 / (s**2 + 4)**2',
+                 '(sin(2 * t) + 2 * t * cos(2 * t)) * u(t) / 4'),
+                ('1 / (s**2 + 2 * s + 5)**2',
+                 '(sin(2 * t) - 2 * t * cos(2 * t)) * exp(-t) * u(t) / 16')):
+            diff = expr(e)(t, causal=True) - expr(result)
+            self.assertEqual(expand(diff.sympy.rewrite(exp)), 0, e)
+
+    def test_partfrac_repeated_complex_poles(self):
+        """Check combined partial fractions with repeated complex poles"""
+
+        for e in ('1 / (s**2 + 4)**2',
+                  '1 / (s * (s**2 + 4)**2)',
+                  '(3 * s + 2) / (s**2 + 2 * s + 5)**3'):
+            H = expr(e)
+            self.assertEqual(H.partfrac(combine_conjugates=True), H, e)

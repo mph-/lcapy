@@ -934,11 +934,13 @@ class Ratfun(object):
                 continue
 
             has_conjugate = False
-            # TODO fix for repeated complex poles
+            # TODO combine conjugates for repeated complex poles
             if o == 1:
                 for n in range(m + 1, len(R)):
                     qp2 = QP[n]
-                    if not qp.is_conjugate_pair(qp2):
+                    # A repeated pole has a term for each order.  Only
+                    # the first order term can be combined here.
+                    if O[n] != 1 or not qp.is_conjugate_pair(qp2):
                         continue
 
                     # The residues are complex conjugates but this
