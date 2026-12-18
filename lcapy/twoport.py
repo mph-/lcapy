@@ -118,15 +118,28 @@ __all__ = ('Chain', 'Par2', 'Ser2', 'Hybrid2', 'InverseHybrid2',
 
 
 def DeltaWye(Z1, Z2, Z3):
+    """Convert pi (delta) section impedances to T (wye) section impedances.
 
-    ZZ = (Z1 * Z2 + Z2 * Z3 + Z3 * Z1)
-    return (ZZ / Z1, ZZ / Z2, ZZ / Z3)
+    The impedances are in the order used by PiSection and TSection."""
+
+    ZZ = Z1 + Z2 + Z3
+    return (Z1 * Z2 / ZZ, Z1 * Z3 / ZZ, Z2 * Z3 / ZZ)
 
 
 def WyeDelta(Z1, Z2, Z3):
+    """Convert T (wye) section impedances to pi (delta) section impedances.
 
-    ZZ = Z1 + Z2 + Z3
-    return (Z2 * Z3 / ZZ, Z1 * Z3 / ZZ, Z1 * Z2 / ZZ)
+    The impedances are in the order used by TSection and PiSection."""
+
+    ZZ = Z1 * Z2 + Z2 * Z3 + Z3 * Z1
+    return (ZZ / Z3, ZZ / Z2, ZZ / Z1)
+
+
+def _check_no_sources(args):
+
+    for arg in args:
+        if arg.has_independent_source:
+            raise ValueError('Cannot convert section with independent source: %s' % arg)
 
 
 def _check_oneport_args(args):
@@ -3544,12 +3557,12 @@ class TSection(TwoPortThing):
         self.args = (OP1, OP2, OP3)
 
     def Pisection(self):
+        """Return equivalent PiSection."""
 
+        _check_no_sources(self.args)
         ZV = WyeDelta(self.args[0].Z, self.args[1].Z, self.args[2].Z)
-        VV = WyeDelta(self.args[0].V, self.args[1].V, self.args[2].V)
-        OPV = [(ZV1 + VV1).cpt() for ZV1, VV1 in zip(ZV, VV)]
 
-        return PiSection(*OPV)
+        return PiSection(*[Z1.cpt() for Z1 in ZV])
 
 
 class TwinTSection(TwoPortThing):
@@ -3641,11 +3654,12 @@ class PiSection(TwoPortThing):
         self.args = (OP1, OP2, OP3)
 
     def Tsection(self):
+        """Return equivalent TSection."""
 
+        _check_no_sources(self.args)
         ZV = DeltaWye(self.args[0].Z, self.args[1].Z, self.args[2].Z)
-        VV = DeltaWye(self.args[0].V, self.args[1].V, self.args[2].V)
-        OPV = [(ZV1 + VV1).cpt() for ZV1, VV1 in zip(ZV, VV)]
-        return TSection(*OPV)
+
+        return TSection(*[Z1.cpt() for Z1 in ZV])
 
 
 class LSection(TwoPortThing):
