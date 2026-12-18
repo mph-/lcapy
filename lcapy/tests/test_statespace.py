@@ -1,3 +1,4 @@
+from sympy import eye
 from lcapy import *
 import numpy as np
 import unittest
@@ -163,3 +164,19 @@ class LcapyTester(unittest.TestCase):
                 self.assertEqual(ss1.B, ss2.B, "B %s %s" % (cls.__name__, form))
                 self.assertEqual(ss1.C, ss2.C, "C %s %s" % (cls.__name__, form))
                 self.assertEqual(ss1.D, ss2.D, "D %s %s" % (cls.__name__, form))
+
+    def test_modal_matrix(self):
+        """Check eigenvalues in Lambda match eigenvectors in M"""
+
+        for cls in (StateSpace, DTStateSpace):
+            for A in (((0, 1), (-6, -5)),
+                      ((2, 0, 0), (0, 3, 4), (0, 4, 9))):
+                N = len(A)
+                ss = cls(A, ((1, ), ) * N, ((1, ) * N, ), ((0, ), ))
+                M = ss.M.sympy
+                self.assertEqual(M * ss.Lambda.sympy * M.inv(), ss.A.sympy,
+                                 "A = M * Lambda * M.inv() for %s" % cls.__name__)
+
+            # This matrix has no modal matrix.
+            ss = cls(((1, 1), (0, 1)), ((0, ), (1, )), ((1, 0), ), ((0, ), ))
+            self.assertEqual(ss.Lambda.sympy, eye(2), "Lambda")
