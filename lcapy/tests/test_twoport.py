@@ -437,6 +437,32 @@ C1 5 6; down=1.5
         self.assertEqual(Z, ZMatrix.Tsection(Z1, Z2, 0),
                          "ZMatrix.Lsection not a Tsection with Z3=0.")
 
+    def test_wye_delta(self):
+        """Check conversion between T and pi sections"""
+
+        from lcapy.twoport import AMatrix, ZMatrix
+
+        # These are different so that the order is checked.
+        T1 = TSection(R(1), R(2), R(3))
+        P1 = T1.Pisection()
+        self.assertEqual(P1, PiSection(R(Rational(11, 3)), R(Rational(11, 2)),
+                                       R(11)), "Pisection")
+        self.assertEqual(P1.Tsection(), T1, "Tsection")
+
+        T2 = TSection(R('R1'), C('C1'), L('L1'))
+        P2 = T2.Pisection()
+        self.assertEqual(P2.Zparams.simplify(), T2.Zparams.simplify(),
+                         "Pisection Zparams")
+        self.assertEqual(P2.Tsection().Zparams.simplify(),
+                         T2.Zparams.simplify(), "Tsection Zparams")
+
+        Z = [impedance('Z%d * s' % i) for i in (1, 2, 3)]
+        self.assertEqual(ZMatrix.Pisection(*Z).simplify(),
+                         AMatrix.Pisection(*Z).Zparams.simplify(),
+                         "ZMatrix.Pisection")
+
+        with self.assertRaises(ValueError):
+            TSection(R(1) + Vdc(2), R(2), R(3)).Pisection()
     def test_BMatrix_sections(self):
         """Check BMatrix.Lsection and BMatrix.Tsection"""
 
