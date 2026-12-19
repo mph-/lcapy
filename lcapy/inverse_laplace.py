@@ -320,7 +320,7 @@ class InverseLaplaceTransformer(UnilateralInverseTransformer):
 
         # Note, s**a where a is an integer is already handled.
 
-        return sym.Pow(t, -(exponent - 1)) / sym.Gamma(-exponent)
+        return sym.Pow(t, -(exponent - 1)) / sym.gamma(-exponent)
 
     def delay_factor(self, expr, var):
 
@@ -535,6 +535,20 @@ class InverseLaplaceTransformer(UnilateralInverseTransformer):
 
         if expr.is_Pow and expr.args[0] == s:
             return Zero, const * self.power(expr, s, t)
+
+        # Handle 1 / (s**a + b)
+        if expr.is_Pow and expr.args[1] == -1:
+            args0 = expr.args[0]
+            if args0.is_Add and args0.args[0].is_constant:
+                b = args0.args[0]
+                args1 = args0.args[1]
+                if args1.is_Pow and args1.args[0] == s and args1.args[1].is_constant:
+                    a = args1.args[1]
+                    m = self.dummy_var(expr, 'm', level=0, real=True)
+                    n = (-b * t ** a) ** m
+                    d = sym.gamma(a * (m + 1))
+                    result = t ** (a - 1) * sym.Sum(n / d, (m, 0, sym.oo))
+                    return Zero, result
 
         self.error('Cannot determine inverse Laplace transform')
 
