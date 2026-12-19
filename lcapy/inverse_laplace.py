@@ -157,7 +157,6 @@ class InverseLaplaceTransformer(UnilateralInverseTransformer):
                 continue
 
             has_conjugate = False
-            # TODO combine conjugates for repeated complex poles
             if o == 1:
                 for n in range(m + 1, len(R)):
                     qp2 = QP[n]
