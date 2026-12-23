@@ -181,3 +181,13 @@ class LcapyTester(unittest.TestCase):
                   '(3 * s + 2) / (s**2 + 2 * s + 5)**3'):
             H = expr(e)
             self.assertEqual(H.partfrac(combine_conjugates=True), H, e)
+
+    def test_inverse_laplace_fractional_power(self):
+        """Check inverse Laplace transforms of fractional powers of s"""
+
+        from sympy import Rational, gamma
+
+        for n in (Rational(1, 4), Rational(1, 2), Rational(3, 2), Rational(5, 2)):
+            x = expr(s.sympy**-n)(t, causal=True)
+            expected = expr(t.sympy**(n - 1) / gamma(n)) * u(t)
+            self.assertEqual(x, expected, 's**-%s' % n)
