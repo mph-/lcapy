@@ -1,6 +1,7 @@
 from lcapy import *
 from lcapy.discretetime import *
 import unittest
+import numpy as np
 import sympy as sym
 
 
@@ -128,6 +129,23 @@ class LcapyZTransforms(unittest.TestCase):
                          (z - 2*exp(3*j))**2, "2**n*n*exp(3*j*n)")
         self.assertEqual((3**n*n**2*exp(4*j*n)).ZT(), 3*z*(z + 3*exp(4*j))
                          * exp(4*j)/(z - 3*exp(4*j))**3, "3**n*n**2*exp(4*j*n)")
+
+    def test_inverse_ztransform_improper(self):
+
+        N = 6
+        delta = np.zeros(N)
+        delta[0] = 1
+
+        # z**p / (z - a) is z / (z - a) advanced by p - 1 samples.
+        for power in (2, 3):
+            for a in (1, 0.5, -1):
+                x = (z**power / (z - nexpr(str(a)).expr)).IZT(causal=True)
+                expected = np.r_[0, np.cumprod(np.r_[1, np.full(N - 1, a)])]
+                result = [float(x(i).expr)
+                          for i in range(-power, N - power + 1)]
+
+                np.testing.assert_allclose(result, expected,
+                                           err_msg=str((power, a)))
 
     def test_inverse_ztransform(self):
 
