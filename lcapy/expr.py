@@ -1072,12 +1072,25 @@ class Expr(UndefinedQuantity, ExprPrint, ExprMisc, ExprDomain):
 #        # This is called from sym.sympify
 #        return self.sympy
 
+    def __getstate__(self):
+
+        return self.__dict__.copy()
+
+    def __setstate__(self, state_dict):
+
+        self.__dict__.update(state_dict)
+
     def __getattr__(self, attr):
 
         if False:
             print(self.__class__.__name__, attr)
 
-        expr1 = self.sympy
+        try:
+            expr1 = object.__getattribute__(self, 'sympy')
+        except AttributeError:
+            raise AttributeError("'%s' object has no attribute '%s'" % (
+                self.__class__.__name__, attr)) from None
+
         try:
             a = getattr(expr1, attr)
         except:
