@@ -1,6 +1,7 @@
 from lcapy import *
 from lcapy.discretetime import *
 import unittest
+import numpy as np
 import sympy as sym
 
 
@@ -129,6 +130,23 @@ class LcapyZTransforms(unittest.TestCase):
         self.assertEqual((3**n*n**2*exp(4*j*n)).ZT(), 3*z*(z + 3*exp(4*j))
                          * exp(4*j)/(z - 3*exp(4*j))**3, "3**n*n**2*exp(4*j*n)")
 
+    def test_inverse_ztransform_improper(self):
+
+        N = 6
+        delta = np.zeros(N)
+        delta[0] = 1
+
+        # z**p / (z - a) is z / (z - a) advanced by p - 1 samples.
+        for power in (2, 3):
+            for a in (1, 0.5, -1):
+                x = (z**power / (z - nexpr(str(a)).expr)).IZT(causal=True)
+                expected = np.r_[0, np.cumprod(np.r_[1, np.full(N - 1, a)])]
+                result = [float(x(i).expr)
+                          for i in range(-power, N - power + 1)]
+
+                np.testing.assert_allclose(result, expected,
+                                           err_msg=str((power, a)))
+
     def test_inverse_ztransform(self):
 
         self.assertEqual(zexpr(1).IZT(causal=True), unitimpulse(n), "1")
@@ -188,3 +206,41 @@ class LcapyZTransforms(unittest.TestCase):
         d = expr('Sum(a(-m + n)*b(m), (m, 0, n))')
 
         self.assertEqual(c, d, "convolution")
+
+    def test_inverse_ztransform_repeated_pole_at_one(self):
+
+        N = 6
+        delta = np.zeros(N)
+        delta[0] = 1
+
+        # (numerator power, denominator z power, order of the pole at z = 1)
+        for num, zden, m in ((0, 0, 2), (0, 0, 3), (2, 0, 2), (0, 1, 2),
+                             (0, 0, 1)):
+            # Each factor 1 / (z - 1) is a delay followed by a running sum;
+            # the powers of z shift the sequence.
+            delay = m + zden - num
+            expected = np.roll(np.r_[delta, np.zeros(m)], delay)
+            for _ in range(m):
+                expected = np.cumsum(expected)
+
+            x = (z**num / (z**zden * (z - 1)**m)).IZT(causal=True)
+            result = [float(x(i).expr) for i in range(N)]
+
+            np.testing.assert_allclose(result, expected[:N],
+                                       err_msg=str((num, zden, m)))
+
+    def test_inverse_ztransform_pole_at_one_plus_constant(self):
+
+        N = 6
+        for string, pole in (('1 / (z - 1 - j)', 1 + 1j),
+                             ('1 / (z - 1 - a)', 1.5)):
+            x = zexpr(string).IZT(causal=True)
+            result = []
+            for i in range(N):
+                value = x(i).expr
+                # substitute a number for the symbol a, if present
+                value = value.subs({s: 0.5 for s in value.free_symbols})
+                result.append(complex(value.evalf()))
+            expected = np.r_[0, np.cumprod(np.r_[1, np.full(N - 2, pole)])]
+
+            np.testing.assert_allclose(result, expected, err_msg=string)
