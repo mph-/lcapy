@@ -88,10 +88,7 @@ class InverseZTransformer(UnilateralInverseTransformer):
         # but can be simplified.
         # In general, 1 / (z**m * (z - a)) becomes a**n * u[n - m]
 
-        if (len(expr.args) == 2 and expr.args[1].is_Pow and
-            expr.args[1].args[0].is_Add and
-            expr.args[1].args[0].args[0] == -1 and
-                expr.args[1].args[0].args[1] == z):
+        if len(expr.args) == 2 and expr.args[1] == 1 / (z - 1):
 
             delay = None
             if expr.args[0] == z:
