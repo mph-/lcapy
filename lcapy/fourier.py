@@ -23,7 +23,7 @@ from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
 from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
 from sympy import fourier_transform as sympy_fourier_transform, Function
-from sympy import conjugate, Derivative
+from sympy import conjugate, Derivative, re
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
@@ -257,18 +257,19 @@ class FourierTransformer(BilateralForwardTransformer):
               expr.args[1].func == Heaviside and expr.args[1].args[0] == t):
             e = exp(I * 2 * pi * sf)
             return I * DiracDelta(f, 1) / (4 * pi) * e - 1 / (4 * pi**2 * f**2) * e
-        # exp(c1 * t + c0) * u(t)
+        # exp(c1 * t + c0) * u(t) or exp(c1 * t + c0) * u(-t)
         elif (expr.is_Mul and len(expr.args) == 2 and
               expr.args[1].is_Function and expr.args[1].func == exp and
               expr.args[1].args[0].is_polynomial(t) and
               expr.args[1].args[0].as_poly(t).is_linear and
               expr.args[0].is_Function and
               expr.args[0].func == Heaviside and
-              expr.args[0].args[0] == t):
+              expr.args[0].args[0] in (t, -t)):
             foo = expr.args[1].args[0]
             c0 = foo.coeff(t, 0)
             c1 = foo.coeff(t, 1)
-            return exp(c0) / (I * 2 * pi * sf - c1)
+            result = exp(c0) / (I * 2 * pi * sf - c1)
+            return result if expr.args[0].args[0] == t else -result
 
         # Sympy incorrectly gives exp(-a * t) instead of exp(-a * t) * Heaviside(t)
         elif expr.is_Pow and expr.args[1] == -1 and expr.args[0].has(t):
@@ -279,6 +280,9 @@ class FourierTransformer(BilateralForwardTransformer):
                 c0 = foo.coeff(t, 0)
                 c1 = foo.coeff(t, 1)
                 s = (2 * pi * I) / c1
+                # The result is non-zero on the side where the exponential decays.
+                if re(c0 * s).is_negative:
+                    return -s * exp(c0 * sf * s) * Heaviside(sf)
                 return s * exp(c0 * sf * s) * Heaviside(-sf)
             elif foo.is_Function and foo.func == cosh and foo.args[0] == t:
                 return pi / cosh(pi**2 * sf)
