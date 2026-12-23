@@ -1,5 +1,6 @@
 from lcapy import *
 import unittest
+import numpy as np
 
 
 class LcapyTester(unittest.TestCase):
@@ -52,3 +53,39 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(X1, X2, "DFTmatrix(4)")
         self.assertEqual(X3, X2, "IDFTmatrix(4)")
+
+    def test_DFT_root_of_unity(self):
+
+        N = 8
+        n = np.arange(N)
+        bins = np.exp(-2j * np.pi * np.outer(n, n) / N)
+        signals = (('(-1)**n', (-1.0)**n),
+                   ('j**n', 1j**n),
+                   ('(-j)**n', (-1j)**n),
+                   ('(-2)**n', (-2.0)**n),
+                   ('cos(pi * n)', np.cos(np.pi * n)),
+                   ('3 + (-1)**n', 3 + (-1.0)**n),
+                   ('(-1)**n * cos(pi * n / 2)',
+                    (-1.0)**n * np.cos(np.pi * n / 2)))
+
+        for string, x in signals:
+            X = nexpr(string).DFT(N=N, evaluate=True)
+            result = [complex(X.subs(k, i).expr) for i in range(N)]
+
+            np.testing.assert_allclose(result, bins @ x, atol=1e-9,
+                                       err_msg=string)
+
+        x = kexpr('(-1)**k').IDFT(N=N, evaluate=True)
+        result = [complex(x.subs(nexpr('n'), i).expr) for i in n]
+        expected = bins.conj() @ (-1.0)**n / N
+        np.testing.assert_allclose(result, expected, atol=1e-9)
+
+    def test_DFT_root_of_unity_odd_N(self):
+
+        N = 7
+        n = np.arange(N)
+        X = nexpr('(-1)**n').DFT(N=N, evaluate=True)
+        result = [complex(X.subs(k, i).expr) for i in range(N)]
+        expected = np.exp(-2j * np.pi * np.outer(n, n) / N) @ (-1.0)**n
+
+        np.testing.assert_allclose(result, expected, atol=1e-9)
