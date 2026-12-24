@@ -32,6 +32,20 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(TimeDomainExpression('v(t/2)').FT().IFT(),
                          TimeDomainExpression('v(t/2)'), "v(t/2)")
 
+    def test_fourier_constant_term(self):
+        """Test transforms of a sum with a constant term"""
+
+        x = expr('3 + 2 * cos(2 * pi * 5 * t)')
+        X = x.FT()
+        self.assertEqual(X, 3 * DiracDelta(f) + DiracDelta(f - 5) +
+                         DiracDelta(f + 5), "FT")
+        self.assertEqual(X.IFT(), x, "IFT(FT)")
+
+        self.assertEqual(expr('a + x(t)').FT(), expr('a * DiracDelta(f) + X(f)'),
+                         "a + x(t)")
+        self.assertEqual(expr('1 / 3 + exp(-j * 2 * pi * f)').IFT(),
+                         DiracDelta(t) / 3 + DiracDelta(t - 1), "IFT")
+
     def test_fourier2(self):
 
         # 1

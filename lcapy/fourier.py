@@ -399,7 +399,7 @@ class FourierTransformer(BilateralForwardTransformer):
         const, expr = factor_const(expr, t)
         if expr == 1:
             # Handle constant to simplify tests below
-            return self.single(expr, t, f, use_sympy=False)
+            return const * self.single(expr, t, f, use_sympy=False)
 
         if expr.has(Integral):
             # Handle convolution integrals
