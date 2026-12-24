@@ -660,6 +660,32 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(d.R.V, voltage(
             6), "incorrect voltage with all killed except V1")
 
+    def test_kill_initial_conditions(self):
+        """Check that initial conditions are killed"""
+
+        a = Circuit("""
+V1 1 0 step 10
+R1 1 2 2
+C1 2 0 3 5
+L1 2 3 4 6
+R2 3 0 1""")
+
+        for b in (a.kill(), a.kill('ICs'), a.kill_except('V1')):
+            self.assertEqual(str(b.C1), 'C1 2 0 3')
+            self.assertEqual(str(b.L1), 'L1 2 3 4')
+
+        # These keep the initial conditions.
+        for b in (a.kill('V1'), a.kill_except('ICs')):
+            self.assertEqual(str(b.C1), 'C1 2 0 3 5')
+            self.assertEqual(str(b.L1), 'L1 2 3 4 6')
+
+        # The initial voltage has no effect on transfer functions
+        # and on the impedance.
+        a = Circuit('R1 1 2 2\nC1 2 0 3 5')
+        b = Circuit('R1 1 2 2\nC1 2 0 3')
+        self.assertEqual(a.transfer(1, 0, 2, 0), b.transfer(1, 0, 2, 0))
+        self.assertEqual(a.impedance(1, 0), b.impedance(1, 0))
+
     def test_TF(self):
         """Test TF"""
 
