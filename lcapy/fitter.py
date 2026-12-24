@@ -162,9 +162,6 @@ class Fitter(object):
 
         iscomplex = iscomplexobj(y)
 
-        if iscomplex:
-            y = hstack((y.real, y.imag))
-
         def func(params):
 
             yp = self.model(params, x, ranges)
@@ -176,9 +173,7 @@ class Fitter(object):
         results = minimize(func, x0=p0, bounds=bounds, method=method, **kwargs)
 
         params = results.x
-
-        yp = func(params)
-        rmse = ((y - yp)**2).mean()
+        rmse = func(params)
 
         defs = self._make_defs(params, ranges)
         return FitterResult(defs, rmse, self.expr)
