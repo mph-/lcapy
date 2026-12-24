@@ -165,3 +165,14 @@ class LcapyTester(unittest.TestCase):
         X = expr('X(f)')
         self.assertEqual(conjugate(X)(t), conjugate(expr('x(-t)')),
                          "conjugate(X(f))")
+
+    def test_inverse_fourier_pole_side(self):
+
+        # The sign of the pole gives the side where the signal is non-zero.
+        self.assertEqual((1 / (1 + j * 2 * pi * f))(t), exp(-t) * u(t))
+        self.assertEqual((1 / (1 - j * 2 * pi * f))(t), exp(t) * u(-t))
+        self.assertEqual((1 / (-1 + j * 2 * pi * f))(t), -exp(t) * u(-t))
+        self.assertEqual((1 / (-1 - j * 2 * pi * f))(t), -exp(-t) * u(t))
+
+        for X in (1 / (1 - j * 2 * pi * f), 1 / (f + 2 * j), 1 / (f - 2 * j)):
+            self.assertEqual(X(t)(f), X, 'Round trip')
