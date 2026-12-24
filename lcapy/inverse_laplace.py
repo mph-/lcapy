@@ -320,7 +320,7 @@ class InverseLaplaceTransformer(UnilateralInverseTransformer):
 
         # Note, s**a where a is an integer is already handled.
 
-        return sym.Pow(t, -(exponent - 1)) / sym.gamma(-exponent)
+        return sym.Pow(t, -exponent - 1) / sym.gamma(-exponent)
 
     def delay_factor(self, expr, var):
 
