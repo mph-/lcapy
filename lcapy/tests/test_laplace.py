@@ -114,6 +114,20 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(H, H2, "second derivative of undef")
 
+    def test_laplace_delta_product(self):
+
+        self.assertEqual(expr('delta(t) * v(t)').laplace(), expr('v(0)'),
+                         "delta(t) * v(t)")
+        self.assertEqual(expr('3 * delta(t) * v(t)').laplace(),
+                         expr('3 * v(0)'), "3 * delta(t) * v(t)")
+        self.assertEqual(expr('delta(t - 1) * v(t)').laplace(),
+                         expr('v(1)') * exp(-s), "delta(t - 1) * v(t)")
+        self.assertEqual(expr('delta(2 * t - 4) * v(t)').laplace(),
+                         expr('v(2)') * exp(-2 * s) / 2,
+                         "delta(2 * t - 4) * v(t)")
+        self.assertEqual(expr('delta(t + 1) * v(t)').laplace(), 0,
+                         "delta(t + 1) * v(t)")
+
     def test_laplace_convolution(self):
 
         a = expr('Integral(3 * x(t - tau) * y(tau), (tau, -oo, oo))')
