@@ -41,6 +41,23 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(sign(-n).evaluate(0), 1, "sign(-n)")
         self.assertEqual(sign(-n).evaluate(1), -1, "sign(-n)")
 
+    def test_function_values(self):
+
+        self.assertEqual(rampstep(1), 1, "rampstep(1)")
+        self.assertEqual(trap(t, 0.5).rewrite().subs(t, -0.25), 1,
+                         "trap(-0.25, 0.5)")
+
+        self.assertEqual(sign(n).subs(n, -1), -1, "sign(n) at n = -1")
+        self.assertEqual(expr('dtsign(n)').subs(n, -1), -1,
+                         "dtsign(n) at n = -1")
+
+        for M in (2, 3, 4, 5):
+            x = psinc(M, f)
+            for m in range(-4, 5):
+                result = (-1)**(m * (M - 1))
+                self.assertEqual(x.subs(f, m), result, "psinc")
+                self.assertEqual(x.evaluate(m), result, "psinc evaluate")
+
     def test_heaviside(self):
 
         self.assertEqual((u(t) * 3 * u(t)).simplify(),
