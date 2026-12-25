@@ -135,24 +135,37 @@ class NetlistOpsMixin:
 
         return self.Isc(Np, Nm).time()
 
-    def _ladder(self, N1p, N1m, N2p=None, N2m=None, voltage_input=False):
+    def _ladder(self, N1p, N1m, N2p=None, N2m=None, voltage_input=False,
+                voltage_output=False):
 
         # TODO: determine point at which it is more efficient to
         # find ladder network
         if len(self.elements) < 6:
             return None
 
+        # The circuit graph does not include the wiper of a potentiometer.
+        if any(elt.type == 'RV' for elt in self.elements.values()):
+            return None
+
+        from lcapy.laddernetworkmaker import LadderNetworkMaker
+
+        def make_ladder(cct):
+            # Components connected behind the output port change its
+            # open-circuit voltage but not its short-circuit current.
+            lm = LadderNetworkMaker(cct)
+            return lm.make(N1p, N1m, N2p, N2m, check_load=voltage_output)
+
         new = self.expand()
 
         names = self._voltage_sources_across(N1p, N1m)
         if not names:
-            return new.ladder(N1p, N1m, N2p, N2m)
+            return make_ladder(new)
 
         if not voltage_input:
             # The killed voltage source shorts the input.
             return None
 
-        ladder = new.prune(names).ladder(N1p, N1m, N2p, N2m)
+        ladder = make_ladder(new.prune(names))
         if ladder is not None:
             warn('Removing voltage source %s across input nodes %s, %s' %
                  (', '.join(names), N1p, N1m))
@@ -294,7 +307,8 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True,
+                                 voltage_output=True)
             if ladder is not None:
                 return ladder.voltage_gain
         except:
@@ -434,7 +448,7 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_output=True)
             if ladder is not None:
                 return ladder.transimpedance
         except:
@@ -479,7 +493,8 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True,
+                                 voltage_output=True)
             if ladder is not None:
                 return ladder.voltage_gain
         except:
