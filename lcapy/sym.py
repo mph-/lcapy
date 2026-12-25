@@ -73,7 +73,7 @@ global_dict.update({
     'sincu': sincu,
     'psinc': psinc,
     'dtrect': dtrect,
-    'dsign': dtsign,
+    'dtsign': dtsign,
     'ui': UnitImpulse,
     'us': UnitStep,
     'ramp': ramp,

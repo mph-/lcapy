@@ -2337,8 +2337,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             def psinc(M, arg):
                 """Periodic sinc."""
 
-                D = np.sin(np.pi * arg)
-                return 1.0 if D == 0 else np.sin(M * np.pi * arg) / (M * D)
+                m = np.round(np.real(arg))
+                if arg == m:
+                    # Avoid 0 / 0.
+                    return (-1.0)**(m * (M - 1))
+                return np.sin(M * np.pi * arg) / (M * np.sin(np.pi * arg))
 
             def trap(arg, alpha):
 

@@ -130,7 +130,7 @@ class dtsign(sym.Function):
         if val.is_Number:
             if val >= 0:
                 return S.One
-            return S.Zero
+            return S.NegativeOne
 
 
 class sincn(sym.Function):
@@ -190,7 +190,7 @@ class psinc(sym.Function):
             if val.is_integer and val.is_even:
                 return S.One
             if val.is_integer and val.is_odd:
-                return -S.One
+                return S.NegativeOne**(M - 1)
 
             x = sym.pi * val
             return sym.sin(M * x) / (M * sym.sin(x))
@@ -305,7 +305,7 @@ class rampstep(sym.Function):
 
             if val >= 0 and val < 1:
                 return val
-            elif val > 1:
+            elif val >= 1:
                 return 1
             else:
                 return 0
