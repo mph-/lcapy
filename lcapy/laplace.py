@@ -258,6 +258,24 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         return E
 
+    def dirac_delta_product(self, expr, t, s):
+        """Handle DiracDelta(a * t + b) * x(t) using the sifting property."""
+
+        deltas = [arg for arg in expr.args if arg.is_Function and
+                  arg.func == sym.DiracDelta]
+        if len(deltas) != 1:
+            self.error('Cannot handle product')
+
+        scale, shift = scale_shift(deltas[0].args[0], t)
+        t0 = -shift / scale
+        if t0.is_negative:
+            # The unilateral transform ignores t < 0.
+            return sym.S.Zero
+
+        order = deltas[0].args[1] if len(deltas[0].args) > 1 else 0
+        result = sym.diff(expr / deltas[0] * sym.exp(-s * t), t, order)
+        return result.subs(t, t0) / ((-scale)**order * abs(scale))
+
     def function(self, expr, t, s):
 
         expr, scale, shift = similarity_shift(expr, t)
@@ -356,10 +374,8 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         if expr.has(AppliedUndef):
 
-            if (expr.is_Mul and len(expr.args) == 2 and
-                isinstance(expr.args[0], sym.DiracDelta) and
-                    isinstance(expr.args[1], (AppliedUndef, sym.Subs))):
-                return expr.args[1]
+            if expr.is_Mul and expr.has(sym.DiracDelta):
+                return self.dirac_delta_product(expr, t, s) * const
 
             if expr.has(sym.Derivative):
                 return self.derivative_undef(expr, t, s, **kwargs) * const
