@@ -190,3 +190,29 @@ class LcapyTester(unittest.TestCase):
 
         for X in (1 / (1 - j * 2 * pi * f), 1 / (f + 2 * j), 1 / (f - 2 * j)):
             self.assertEqual(X(t)(f), X, 'Round trip')
+
+    def test_fourier_rational_function(self):
+
+        # Poles on both sides of the real axis.
+        X = expr('1 / (t**2 + 1)')(f)
+        self.assertEqual(X, pi * exp(2 * pi * f) * u(-f) +
+                         pi * exp(-2 * pi * f) * u(f), "1 / (t**2 + 1)")
+        self.assertEqual(X.subs(f, -1), pi * exp(-2 * pi),
+                         "1 / (t**2 + 1) at f = -1")
+        self.assertEqual(X(t), expr('1 / (t**2 + 1)'), "Round trip")
+
+        # Pole on the real axis.
+        self.assertEqual(expr('1 / (t - 1)')(f),
+                         -j * pi * sign(f) * exp(-j * 2 * pi * f),
+                         "1 / (t - 1)")
+
+        # Repeated pole.
+        self.assertEqual((1 / (1 + j * 2 * pi * f)**2)(t),
+                         t * exp(-t) * u(t), "1 / (1 + j * 2 * pi * f)**2")
+
+    def test_inverse_fourier_highpass(self):
+
+        # The impulse response of a stable, causal filter is zero for t < 0.
+        H = expr('j * 2 * pi * f * R * C / (1 + j * 2 * pi * f * R * C)')
+        h = expr('delta(t) - exp(-t / (R * C)) * u(t) / (R * C)')
+        self.assertEqual(H(t), h, "high-pass filter")
