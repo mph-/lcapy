@@ -285,6 +285,20 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual2(H, 1 / (s * 'R1' * 'C1' + 1),  "Incorrect ratio")
 
+    def test_VRC_delayed_step(self):
+        """Check current in VRC circuit with delayed step source
+
+        """
+
+        a = Circuit()
+        a.add('V1 1 0 {u(t - 2)}')
+        a.add('R1 1 2 1')
+        a.add('C1 2 0 1')
+
+        self.assertEqual(a.R1.I(s), exp(-2 * s) / (s + 1), "s-domain current")
+        self.assertEqual(a.R1.I(t), exp(2 - t) * u(t - 2),
+                         "time-domain current")
+
     def test_causal1(self):
         """Test VRL circuit causality"""
 
