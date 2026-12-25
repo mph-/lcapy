@@ -31,6 +31,23 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(rampstep(t).laplace(),
                          (1 - exp(-s)) / s**2, "rampstep(t)")
 
+    def test_laplace_scaled_functions(self):
+
+        self.assertEqual(rampstep(2 * t).laplace(),
+                         2 * (1 - exp(-s / 2)) / s**2, "rampstep(2 * t)")
+        self.assertEqual(tri(2 * t).laplace(),
+                         1 / s - 2 * (1 - exp(-s / 2)) / s**2, "tri(2 * t)")
+
+        # rect and tri are even functions.
+        self.assertEqual(rect(-2 * t).laplace(), rect(2 * t).laplace(),
+                         "rect(-2 * t)")
+        self.assertEqual(tri(-2 * t).laplace(), tri(2 * t).laplace(),
+                         "tri(-2 * t)")
+
+        # These are zero for t > 0.
+        self.assertEqual(ramp(-t).laplace(), 0, "ramp(-t)")
+        self.assertEqual(rampstep(-t).laplace(), 0, "rampstep(-t)")
+
     def test_inverse_laplace(self):
 
         self.assertEqual((1 / s).inverse_laplace(causal=True), Heaviside(t),
