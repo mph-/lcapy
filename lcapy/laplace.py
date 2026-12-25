@@ -287,6 +287,34 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         return None
 
+    def remove_before_zero(self, expr, t):
+        """Simplify Heaviside steps and Dirac deltas that do not change for
+        t >= 0 since the unilateral Laplace transform ignores t < 0."""
+
+        def step(arg, *args):
+            scale, shift = scale_shift(arg, t)
+            if scale.is_positive and shift.is_positive:
+                return sym.S.One
+            elif scale.is_negative and shift.is_nonpositive:
+                return sym.S.Zero
+            return sym.Heaviside(arg, *args)
+
+        def delta(arg, *args):
+            scale, shift = scale_shift(arg, t)
+            if (shift / scale).is_positive:
+                return sym.S.Zero
+            return sym.DiracDelta(arg, *args)
+
+        def is_linear(expr, func):
+            return (expr.is_Function and expr.func == func and
+                    expr.args[0].is_polynomial(t) and
+                    expr.args[0].as_poly(t).is_linear)
+
+        expr = expr.replace(lambda e: is_linear(e, sym.Heaviside),
+                            lambda e: step(*e.args))
+        return expr.replace(lambda e: is_linear(e, sym.DiracDelta),
+                            lambda e: delta(*e.args))
+
     def term(self, expr, t, s, **kwargs):
 
         # Unilateral LT ignores expr for t < 0 so remove Piecewise.
@@ -355,6 +383,10 @@ class LaplaceTransformer(UnilateralForwardTransformer):
             if result is not None:
                 return result * const
             expr = expand_functions(expr, t)
+
+        expr2 = self.remove_before_zero(expr, t)
+        if expr2 != expr:
+            return self.term(expr2, t, s, **kwargs) * const
 
         if expr.has(sym.Heaviside(t)):
             return self.integrate_0(expr.replace(sym.Heaviside(t), 1), t, s) * const
