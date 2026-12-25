@@ -268,17 +268,22 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         if expr.func is rect:
             warn('Laplace transform ignores rect(t) for t < 0')
-            return (1 - sym.exp(-s / (2 * scale))) / s
+            return (1 - sym.exp(-s / (2 * abs(scale)))) / s
 
         elif expr.func is tri:
             warn('Laplace transform ignores tri(t) for t < 0')
-            return 1 / s - (1 - sym.exp(-s / scale)) / (scale * s**2)
+            scale = abs(scale)
+            return 1 / s - scale * (1 - sym.exp(-s / scale)) / s**2
+
+        elif expr.func in (ramp, rampstep) and scale.is_negative:
+            # The function is zero for t > 0.
+            return sym.S.Zero
 
         elif expr.func is ramp:
             return scale / s**2
 
         elif expr.func is rampstep:
-            return (1 - sym.exp(-s / scale)) / s**2
+            return scale * (1 - sym.exp(-s / scale)) / s**2
 
         return None
 
