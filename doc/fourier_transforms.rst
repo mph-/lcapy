@@ -34,7 +34,7 @@
 
 :math:`\mathrm{tri}{\left(t \right)} \longleftrightarrow \mathrm{sincn}^{2}{\left(f \right)}`
 
-:math:`\mathrm{trap}{\left(t,\alpha \right)} \longleftrightarrow \alpha \operatorname{sincn}{\left(f \right)} \operatorname{sincn}{\left(\alpha f \right)}`
+:math:`\mathrm{trap}{\left(t,\alpha \right)} \longleftrightarrow \operatorname{sincn}{\left(f \right)} \operatorname{sincn}{\left(\alpha f \right)}`
 
 :math:`e^{- \left|{t}\right|} \longleftrightarrow \frac{2}{4 \pi^{2} f^{2} + 1}`
 

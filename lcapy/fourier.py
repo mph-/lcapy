@@ -196,7 +196,7 @@ class FourierTransformer(BilateralForwardTransformer):
             # Check for trap(t, 0) = rect(t)
             if alpha == 0:
                 return sincn(f)
-            return alpha * sincn(f) * sincn(alpha * f)
+            return sincn(f) * sincn(alpha * f)
         elif func == Heaviside:
             return 1 / (I * 2 * pi * f) + DiracDelta(f) / 2
         elif func == sincn:

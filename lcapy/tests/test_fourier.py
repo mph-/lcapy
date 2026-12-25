@@ -115,7 +115,9 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(trap(t, 1).FT(), sinc(f)**2)
         self.assertEqual(trap(t, 0).FT(), sinc(f))
-        self.assertEqual(trap(t, 0.5).FT(), 0.5 * sinc(0.5 * f) * sinc(f))
+        self.assertEqual(trap(t, 0.5).FT(), sinc(0.5 * f) * sinc(f))
+        # The value at f = 0 is the area.
+        self.assertEqual(trap(t, 0.5).FT().subs(f, 0), 1)
 
         # Time shift
         # rect(t - 2)
