@@ -3202,17 +3202,17 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         defs = ExprDict()
         K = def1(defs, 'K', K * undef, self.units *
-                 radpers**(len(poles) - len(zeros)))
+                 radpers**(sum(poles.values()) - sum(zeros.values())))
 
         N = 1
         D = 1
-        for m, zero in enumerate(zeros):
+        for m, (zero, num) in enumerate(zeros.items()):
             z = def1(defs, 'z%d' % (m + 1), zero, radpers)
-            N *= sym.Add(self.var, -z.sympy, evaluate=False)
+            N *= sym.Add(self.var, -z.sympy, evaluate=False)**num
 
-        for m, pole in enumerate(poles):
+        for m, (pole, num) in enumerate(poles.items()):
             p = def1(defs, 'p%d' % (m + 1), pole, radpers)
-            D *= sym.Add(self.var, -p.sympy, evaluate=False)
+            D *= sym.Add(self.var, -p.sympy, evaluate=False)**num
 
         result = sym.Mul(K.sympy, sym.Mul(N, sym.Pow(D, -1)), evaluate=False)
         return self.__class__(result, **self.assumptions), defs

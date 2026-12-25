@@ -561,6 +561,14 @@ class LcapyCoreTester(unittest.TestCase):
         p, defs = a.parameterize()
         self.assertEqual(a, p.subs(defs), "parameterize")
 
+    def test_parameterize_ZPK_repeated_roots(self):
+        """Test parameterize_ZPK with repeated poles and zeros"""
+
+        a = 5 * (s + 1)**2 / (s + 2)**3
+        p, defs = a.parameterize_ZPK()
+        self.assertEqual(a, p.subs(defs), "parameterize_ZPK")
+        self.assertEqual(str(defs['K'].units), 'rad/s', "units of K")
+
     def test_integrate(self):
         """Test integrate"""
 
