@@ -1,4 +1,5 @@
 from lcapy import *
+import cmath
 import unittest
 
 
@@ -18,3 +19,13 @@ class LcapyTester(unittest.TestCase):
                          (z + 1) / z, "transfer_function")
         self.assertEqual(fil.difference_equation(), DifferenceEquation(
             expr('y(n)'), expr('x(n) + x(n - 1)')), "difference_equation")
+
+    def test_moving_average_frequency_response(self):
+
+        fil = DLTIFilter([0.25] * 4, [1])
+
+        # Sum of b[m] * exp(-j * 2 * pi * f * m * dt) for f * dt = 0.1
+        expected = sum(0.25 * cmath.exp(-0.2j * cmath.pi * m)
+                       for m in range(4))
+        H = fil.frequency_response().subs(f, 1).subs(dt, 0.1)
+        self.assertAlmostEqual(complex(H.evaluate()), expected)
