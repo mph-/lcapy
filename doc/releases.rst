@@ -5,6 +5,8 @@ Release notes
 V1.27
 =====
 
+- Fixes simplification of series voltage sources and parallel current sources
+
 - Adds Fourier transform for complex conjugates
 
 - Adds Fourier transform for derivatives
