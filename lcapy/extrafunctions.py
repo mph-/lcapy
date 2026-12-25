@@ -235,7 +235,8 @@ class trap(sym.Function):
     @classmethod
     def eval(cls, val, alpha):
         """
-        Evaluates the trapezoid function.   This is rect(t / alpha).convolve(rect(t)).
+        Evaluates the trapezoid function.   This is
+        (rect(t / alpha) / alpha).convolve(rect(t)).
         trap(t, 0) = rect(t) and trap(t, 1) = tri(t).
         """
 

@@ -3049,7 +3049,7 @@ Trapezoid function trap(t, alpha)
 ---------------------------------
 
 The trapezoid function `trap(t, alpha)` is the convolution of `rect(t
-/ alpha)` and `rect(t)`. The parameter `alpha` is the normalized
+/ alpha) / alpha` and `rect(t)`. The parameter `alpha` is the normalized
 rise/fall time.  When `alpha = 0` it is equivalent to `rect(t)` and
 when `alpha = 1` it is equivalent to `tri(t)`.
 
