@@ -565,7 +565,7 @@ class ParSer(OnePort):
                 return Vdc(arg1.v0 + arg2.v0)
             # Could simplify Vac here if same frequency
             if isinstance(arg1, V):
-                return V(arg1 + arg2)
+                return (arg1._Voc + arg2._Voc).cpt()
             if isinstance(arg1, R):
                 return R(arg1._R + arg2._R)
             if isinstance(arg1, L):
@@ -589,7 +589,7 @@ class ParSer(OnePort):
                 return Idc(arg1.i0 + arg2.i0)
             # Could simplify Iac here if same frequency
             if isinstance(arg1, I):
-                return I(arg1 + arg2)
+                return (arg1._Isc + arg2._Isc).cpt()
             if isinstance(arg1, G):
                 return G(arg1._G + arg2._G)
             if isinstance(arg1, C):
