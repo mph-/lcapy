@@ -739,6 +739,24 @@ class LcapyCoreTester(unittest.TestCase):
         self.assertEqual(H.magnitude, expr('1 / (omega * R * C)'))
         self.assertEqual(H.phase, rad(-pi / 2), 'phase of integrator')
 
+    def test_phase_at_zero_frequency(self):
+        """Test phase at zero frequency if it has to be found as a limit"""
+
+        # The first expression is a moving average of three samples.
+        for H, phase0 in (
+                (expr('sin(3*pi*f) / (3*sin(pi*f)) * exp(-j*2*pi*f)'), 0),
+                (expr('sin(3*pi*f) / (3*sin(pi*f)) * (j*f - 1)'), pi),
+                (expr('sin(3*pi*f) / (3*sin(pi*f)) * (j + f)'), pi / 2),
+                (expr('(sin(3*pi*f) / (3*sin(pi*f)))**2 * exp(-j*4*pi*f)'),
+                 0),
+                (expr('1 / ((1 + j*f) * j * sin(pi*f))'), -pi / 2),
+                (expr('1 / ((j*f - 1) * sin(pi*f))'), -pi)):
+            phase = H.phase
+            self.assertAlmostEqual(phase.evaluate(0.0), expr(phase0).fval)
+            for f1 in (0.1, 0.4, 1.2):
+                self.assertAlmostEqual(phase.evaluate(f1),
+                                       cmath.phase(H.evaluate(f1)))
+
     def test_parts(self):
         """Test parts"""
 

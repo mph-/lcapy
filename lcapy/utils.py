@@ -56,8 +56,10 @@ def remove_nonnegative_factors(expr, var):
     result = sym.S.One
     for factor in sym.Mul.make_args(sym.factor(expr)):
         base = factor.as_base_exp()[0]
+        # SymPy does not know the sign of 1 / x**2 if x can be zero.
         if not (base == var or base.is_extended_nonnegative or
-                factor.is_extended_nonnegative):
+                factor.is_extended_nonnegative or
+                (1 / factor).is_extended_nonnegative):
             result *= factor
     return result
 
