@@ -43,6 +43,25 @@ def factor_const(expr, var):
     return const, rest
 
 
+def remove_nonnegative_factors(expr, var):
+    """Remove the factors of an expression that are known to be
+    nonnegative.  Powers of `var` are also removed, as if it were
+    positive.
+
+    For example, if `a` is positive and `var` is `f`,
+    `a * f * (f - 1)` gives `f - 1`.
+
+    """
+
+    result = sym.S.One
+    for factor in sym.Mul.make_args(sym.factor(expr)):
+        base = factor.as_base_exp()[0]
+        if not (base == var or base.is_extended_nonnegative or
+                factor.is_extended_nonnegative):
+            result *= factor
+    return result
+
+
 def term_const(expr, var):
     """Extract constant term from expression and return tuple
     of constant and the rest of the expression."""

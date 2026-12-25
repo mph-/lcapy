@@ -30,7 +30,7 @@ from .functions import sqrt, log10, atan2, gcd, exp, Function, Eq
 from .root import pair_conjugates
 from .units import units, u as uu, dB
 from .utils import (as_N_D, as_sum, remove_images, split_dirac_delta,
-                    expand_functions)
+                    expand_functions, remove_nonnegative_factors)
 import sympy as sym
 from sympy.utilities.lambdify import lambdify
 from sympy import UnevaluatedExpr
@@ -1987,9 +1987,10 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         return self.as_N_D(monic_denominator, use_sympy)
 
-    def rationalize_denominator(self):
-        """Rationalize denominator by multiplying numerator and denominator by
-        complex conjugate of denominator."""
+    def _rationalize_denominator(self):
+        """Return tuple of the expression with a rationalized denominator
+        and the common factor that was cancelled.  If this factor is
+        negative, so is the denominator."""
 
         N = self.N
         D = self.D
@@ -2000,7 +2001,19 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         Nnew = Nnew.real_imag
 
-        return Nnew / Dnew
+        R = Nnew / Dnew
+        return R, sym.cancel(Dnew.sympy / R.D.sympy)
+
+    def rationalize_denominator(self):
+        """Rationalize denominator by multiplying numerator and denominator by
+        complex conjugate of denominator."""
+
+        return self._rationalize_denominator()[0]
+
+    def _scale(self, factor):
+        """Multiply by a SymPy expression without changing the class."""
+
+        return self.__class__(self.sympy * factor, **self.assumptions)
 
     def divide_top_and_bottom(self, factor):
         """Divide numerator and denominator by common factor."""
@@ -2039,7 +2052,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
     @property
     def magnitude(self):
-        """Return magnitude."""
+        """Return magnitude.  The frequency is assumed to be positive."""
 
         from sympy import DiracDelta
 
@@ -2055,9 +2068,10 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             dst.part = 'magnitude'
             return dst
 
-        R = self.rationalize_denominator()
+        R, factor = self._rationalize_denominator()
         N = R.N
-        Dnew = R.D
+        factor = remove_nonnegative_factors(factor, self.var)
+        Dnew = R.D._scale(abs(factor) / factor)
         Nnew = sqrt((N.real**2 + N.imag**2).simplify())
         dst = Nnew / Dnew
 
@@ -2102,14 +2116,17 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
     @property
     def phase(self):
-        """Return phase in radians."""
+        """Return phase in radians.  The frequency is assumed to be
+        positive."""
 
         if self.is_time_domain or self.is_discrete_time_domain:
             raise ValueError(
                 'Cannot determine phase of time-domain expression %s' % self)
 
-        R = self.rationalize_denominator()
-        N = R.N
+        # Keep factors that can be negative, since cancelling them would
+        # change the phase by pi.
+        R, factor = self._rationalize_denominator()
+        N = R.N._scale(remove_nonnegative_factors(factor, self.var))
 
         if N.imag == 0:
             if N.real.is_number:
@@ -2122,7 +2139,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         else:
             if N.real != 0:
                 G = gcd(N.real, N.imag)
-                N = N / G
+                factor = remove_nonnegative_factors(G.sympy, self.var)
+                N = (N / G)._scale(factor)
             dst = atan2(N.imag, N.real)
 
         dst.part = 'phase'

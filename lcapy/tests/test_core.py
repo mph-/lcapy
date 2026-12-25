@@ -5,6 +5,7 @@ from lcapy.cexpr import (ConstantDomainExpression,
 from lcapy.fexpr import FourierDomainExpression
 from lcapy.omegaexpr import AngularFourierDomainExpression
 
+import cmath
 import unittest
 
 
@@ -717,6 +718,26 @@ class LcapyCoreTester(unittest.TestCase):
 
         self.assertEqual(c.part, 'phase', "is_phase")
         self.assertEqual(e.part, '', "exp is_phase")
+
+    def test_magnitude_phase_sign(self):
+        """Test magnitude and phase with factors that can be negative"""
+
+        # The first expression is a notch filter with its notch at f = 1.
+        for H in (expr('(1 - f**2) / (1 - f**2 + j * f)'),
+                  expr('(1 + j * f) / (f - 1)'),
+                  expr('(1 + j * f) / (f - 1)**3'),
+                  expr('j / (f - 1)'),
+                  expr('1 / (f - 1)')):
+            for f1 in (-2, -0.5, 0.5, 2):
+                val = H(f1).cval
+                self.assertAlmostEqual(H.magnitude(f1).fval, abs(val))
+                self.assertAlmostEqual(H.phase(f1).fval, cmath.phase(val))
+                self.assertAlmostEqual(H.polar(f1).cval, val)
+
+        # The frequency is assumed to be positive.
+        H = expr('1 / (j * omega * R * C)')
+        self.assertEqual(H.magnitude, expr('1 / (omega * R * C)'))
+        self.assertEqual(H.phase, rad(-pi / 2), 'phase of integrator')
 
     def test_parts(self):
         """Test parts"""
