@@ -244,3 +244,10 @@ class LcapyZTransforms(unittest.TestCase):
             expected = np.r_[0, np.cumprod(np.r_[1, np.full(N - 2, pole)])]
 
             np.testing.assert_allclose(result, expected, err_msg=string)
+
+    def test_matched_ztransform_repeated_roots(self):
+
+        H = (s + 1)**2 / (s + 2)**3
+        expected = dt * (1 - exp(-dt) / z)**2 / (1 - exp(-2 * dt) / z)**3
+
+        self.assertEqual(H.discretize('matched-Z'), expected, "matched-Z")
