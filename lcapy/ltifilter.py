@@ -197,25 +197,23 @@ class LTIFilter(object):
                              % (Nl - 1, len(ic)))
 
         # Denominator for Yi(s)
-        denom = self.a[0] * s**0
+        denom = self.a[Nl - 1] * s**0
         num = 0 * s
-        for k in range(1, Nl):
-            aas = self.a[k] * s**(-k)
-            denom += aas
+        for k in range(0, Nl - 1):
+            order = Nl - 1 - k
+            denom += self.a[k] * s**order
             # Numerator for Yi(s)
-            y0 = 0 * s
-            for i in range(0, k):
-                y0 += ic[i] * s**(i + 1)
-            num += aas * y0
+            for i in range(0, order):
+                num += self.a[k] * ic[i] * s**(order - 1 - i)
 
         # Collect with respect to positive powers of the variable s
-        num = num.sympy * ssym**Nl
-        denom = denom.sympy * ssym**Nl
+        num = num.sympy
+        denom = denom.sympy
 
         num = sym.collect(sym.expand(num), ssym)
         denom = sym.collect(sym.expand(denom), ssym)
 
-        Ysi = expr(-sym.simplify(num / denom))
+        Ysi = expr(sym.simplify(num / denom))
         Ysi.is_causal = True
 
         return Ysi
