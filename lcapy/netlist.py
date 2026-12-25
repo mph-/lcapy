@@ -568,11 +568,11 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
         Np, Nm = new._check_nodes(Np, Nm)
 
-        for name in self.across_nodes(Np, Nm):
-            if self[name].is_voltage_source:
-                warn('Removing voltage source %s across input nodes %s, %s' %
-                     (name, Np, Nm))
-                new.remove(name)
+        names = self._voltage_sources_across(Np, Nm)
+        if names:
+            warn('Removing voltage source %s across input nodes %s, %s' %
+                 (', '.join(names), Np, Nm))
+            new = new.prune(names)
 
         # Kill the other independent sources
         new = new.kill()

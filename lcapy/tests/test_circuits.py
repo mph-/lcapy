@@ -1209,6 +1209,37 @@ V2 3 0 ac
 
         self.assertEqual(cct._analysis_kind(), 'time', 'time')
 
+    def test_transfer_input_voltage_source(self):
+        """Check transfer functions with a voltage source across the input"""
+
+        # The ladder is from issue 119.  With six or more elements, the
+        # transfer function is found from a ladder network.
+        ladder = ('Ri 1 2\nC1 2 3\nL 3 0_3\nC2 3 4\nRL 4 0_4\n'
+                  'W 0_4 0_3\nW 0_3 0_2\nW 0_2 0')
+
+        for source, net, node in (('V1 1 0 step', 'R1 1 2\nC1 2 0', 2),
+                                  ('V1 1 0 step', ladder, 4),
+                                  ('V1 0 1 step', ladder, 4),
+                                  ('V1 5 0 step\nW 5 1', ladder, 4)):
+            cct1 = Circuit(net)
+            cct2 = Circuit(source + '\n' + net)
+
+            for method in ('transfer', 'voltage_gain', 'transadmittance'):
+                H1 = getattr(cct1, method)(1, 0, node, 0)
+                H2 = getattr(cct2, method)(1, 0, node, 0)
+                self.assertEqual(H2, H1, method)
+
+            # The killed voltage source shorts the input.
+            for method in ('current_gain', 'transimpedance'):
+                H2 = getattr(cct2, method)(1, 0, node, 0)
+                self.assertEqual(H2, 0, method)
+
+            self.assertIn('V1', cct2.elements, 'source removed')
+
+        # Only the voltage source is connected to the input.
+        cct = Circuit('V1 1 0 step\nR1 2 0\nC1 2 0')
+        self.assertEqual(cct.transfer(1, 0, 2, 0), 0, 'not connected')
+
     def test_annotate_deprecated(self):
         """Check the deprecated annotate_voltage and annotate_current"""
 

@@ -31,23 +31,11 @@ class NetlistOpsMixin:
             else:
                 warn(s)
 
-    def _prune_parallel_voltage_source(self, Np, Nm):
+    def _voltage_sources_across(self, Np, Nm):
+        """Return names of voltage sources across the specified nodes."""
 
-        cptnames = self.across_nodes(Np, Nm)
-        if cptnames == []:
-            return self
-
-        vsources = []
-        for cptname in cptnames:
-            cpt = self.elements[cptname]
-            if cpt.is_independent_voltage_source:
-                vsources.append(cptname)
-                print('Pruning voltage source %s' % cptname)
-
-        if len(vsources) > 1:
-            warn('Multiple voltage sources in parallel: ' + ', '.join(vsources))
-
-        return self.prune(vsources)
+        return sorted(name for name in self.across_nodes(Np, Nm)
+                      if self[name].is_voltage_source)
 
     def admittance(self, Np, Nm=None):
         """Return driving-point Laplace-domain admittance between nodes
@@ -147,13 +135,28 @@ class NetlistOpsMixin:
 
         return self.Isc(Np, Nm).time()
 
-    def _ladder(self, N1p, N1m, N2p=None, N2m=None):
+    def _ladder(self, N1p, N1m, N2p=None, N2m=None, voltage_input=False):
 
         # TODO: determine point at which it is more efficient to
         # find ladder network
         if len(self.elements) < 6:
             return None
-        return self.expand().ladder(N1p, N1m, N2p, N2m)
+
+        new = self.expand()
+
+        names = self._voltage_sources_across(N1p, N1m)
+        if not names:
+            return new.ladder(N1p, N1m, N2p, N2m)
+
+        if not voltage_input:
+            # The killed voltage source shorts the input.
+            return None
+
+        ladder = new.prune(names).ladder(N1p, N1m, N2p, N2m)
+        if ladder is not None:
+            warn('Removing voltage source %s across input nodes %s, %s' %
+                 (', '.join(names), N1p, N1m))
+        return ladder
 
     def ladder(self, N1p, N1m, N2p=None, N2m=None):
         """Return two-port unbalanced ladder network or `None` if the netlist
@@ -291,7 +294,7 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True)
             if ladder is not None:
                 return ladder.voltage_gain
         except:
@@ -393,7 +396,7 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True)
             if ladder is not None:
                 return ladder.transadmittance
         except:
@@ -476,7 +479,7 @@ class NetlistOpsMixin:
         try:
             # Finding the transfer function for a ladder network
             # is faster but is not necessary
-            ladder = new._ladder(N1p, N1m, N2p, N2m)
+            ladder = new._ladder(N1p, N1m, N2p, N2m, voltage_input=True)
             if ladder is not None:
                 return ladder.voltage_gain
         except:
