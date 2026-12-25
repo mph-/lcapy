@@ -276,6 +276,16 @@ class LcapyCoreTester(unittest.TestCase):
         H2 = 1 / (s + one * 2 / 3) - 1 / (s + 1)
         self.assertEqual2(H.partfrac(), H2, "partfrac incorrect.")
 
+    def test_delay_forms(self):
+        """Check that the rational function forms keep a delay
+
+        """
+        H = exp(-2 * s) * (s + 3) / (s + 1)**2
+
+        for form in (H.ZPK, H.canonical, H.general, H.timeconst,
+                     H.factored):
+            self.assertEqual2(form(), H, "delay changed.")
+
     def test_wExpr1(self):
         """Check wExpr1
 
