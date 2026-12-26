@@ -94,6 +94,14 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(w / x, a, "divide")
         self.assertEqual(w + a - w, a, "add/sub")
 
+    def test_sequence_lfilter(self):
+
+        x = seq((1, 2, 3, 4))
+
+        self.assertEqual(x.lfilter((1, 1)), seq((1, 3, 5, 7)), "FIR")
+        self.assertEqual(x.lfilter((2,), (2, -1)),
+                         seq('{1, 5/2, 17/4, 49/8}'), "IIR")
+
     def test_zexpr(self):
 
         H = z / (z - 1)
