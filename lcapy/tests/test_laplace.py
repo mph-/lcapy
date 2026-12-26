@@ -31,6 +31,23 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(rampstep(t).laplace(),
                          (1 - exp(-s)) / s**2, "rampstep(t)")
 
+    def test_laplace_scaled_functions(self):
+
+        self.assertEqual(rampstep(2 * t).laplace(),
+                         2 * (1 - exp(-s / 2)) / s**2, "rampstep(2 * t)")
+        self.assertEqual(tri(2 * t).laplace(),
+                         1 / s - 2 * (1 - exp(-s / 2)) / s**2, "tri(2 * t)")
+
+        # rect and tri are even functions.
+        self.assertEqual(rect(-2 * t).laplace(), rect(2 * t).laplace(),
+                         "rect(-2 * t)")
+        self.assertEqual(tri(-2 * t).laplace(), tri(2 * t).laplace(),
+                         "tri(-2 * t)")
+
+        # These are zero for t > 0.
+        self.assertEqual(ramp(-t).laplace(), 0, "ramp(-t)")
+        self.assertEqual(rampstep(-t).laplace(), 0, "rampstep(-t)")
+
     def test_inverse_laplace(self):
 
         self.assertEqual((1 / s).inverse_laplace(causal=True), Heaviside(t),
@@ -84,6 +101,28 @@ class LcapyTester(unittest.TestCase):
         A5 = (s + 1) * (s + 2) * expr('X(s)')
         self.assertEqual(A5(t)(s), A5, str(A5))
 
+    def test_laplace_before_zero(self):
+
+        # The unilateral Laplace transform ignores t < 0.
+        self.assertEqual(expr('u(t + 1)').laplace(), 1 / s, "u(t + 1)")
+        self.assertEqual(expr('u(-t - 1)').laplace(), 0, "u(-t - 1)")
+        self.assertEqual(expr('u(1 - t)').laplace(), (1 - exp(-s)) / s,
+                         "u(1 - t)")
+        self.assertEqual(expr('u(t + T)').laplace(), 1 / s, "u(t + T)")
+        self.assertEqual(expr('exp(-t) * u(t + 1)').laplace(), 1 / (s + 1),
+                         "exp(-t) * u(t + 1)")
+        self.assertEqual(expr('delta(t + 1)').laplace(), 0, "delta(t + 1)")
+        self.assertEqual(expr('delta(t) + delta(t + 1)').laplace(), 1,
+                         "delta(t) + delta(t + 1)")
+
+        self.assertEqual(ramp(t + 1).laplace(), 1 / s + 1 / s**2,
+                         "ramp(t + 1)")
+        self.assertEqual(rampstep(t + 2).laplace(), 1 / s, "rampstep(t + 2)")
+        self.assertEqual(rect(t - 0.25).laplace(),
+                         (1 - exp(-3 * s / 4)) / s, "rect(t - 0.25)")
+        self.assertEqual(rect(t + 1).laplace(), 0, "rect(t + 1)")
+        self.assertEqual(tri(t + 1).laplace(), 0, "tri(t + 1)")
+
     def test_damped_sin(self):
 
         H1 = 2 / (2 * s ** 2 + 5 * s + 6)
@@ -113,6 +152,20 @@ class LcapyTester(unittest.TestCase):
         H2 = h(s)
 
         self.assertEqual(H, H2, "second derivative of undef")
+
+    def test_laplace_delta_product(self):
+
+        self.assertEqual(expr('delta(t) * v(t)').laplace(), expr('v(0)'),
+                         "delta(t) * v(t)")
+        self.assertEqual(expr('3 * delta(t) * v(t)').laplace(),
+                         expr('3 * v(0)'), "3 * delta(t) * v(t)")
+        self.assertEqual(expr('delta(t - 1) * v(t)').laplace(),
+                         expr('v(1)') * exp(-s), "delta(t - 1) * v(t)")
+        self.assertEqual(expr('delta(2 * t - 4) * v(t)').laplace(),
+                         expr('v(2)') * exp(-2 * s) / 2,
+                         "delta(2 * t - 4) * v(t)")
+        self.assertEqual(expr('delta(t + 1) * v(t)').laplace(), 0,
+                         "delta(t + 1) * v(t)")
 
     def test_laplace_convolution(self):
 

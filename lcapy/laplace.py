@@ -258,6 +258,24 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         return E
 
+    def dirac_delta_product(self, expr, t, s):
+        """Handle DiracDelta(a * t + b) * x(t) using the sifting property."""
+
+        deltas = [arg for arg in expr.args if arg.is_Function and
+                  arg.func == sym.DiracDelta]
+        if len(deltas) != 1:
+            self.error('Cannot handle product')
+
+        scale, shift = scale_shift(deltas[0].args[0], t)
+        t0 = -shift / scale
+        if t0.is_negative:
+            # The unilateral transform ignores t < 0.
+            return sym.S.Zero
+
+        order = deltas[0].args[1] if len(deltas[0].args) > 1 else 0
+        result = sym.diff(expr / deltas[0] * sym.exp(-s * t), t, order)
+        return result.subs(t, t0) / ((-scale)**order * abs(scale))
+
     def function(self, expr, t, s):
 
         expr, scale, shift = similarity_shift(expr, t)
@@ -268,19 +286,52 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         if expr.func is rect:
             warn('Laplace transform ignores rect(t) for t < 0')
-            return (1 - sym.exp(-s / (2 * scale))) / s
+            return (1 - sym.exp(-s / (2 * abs(scale)))) / s
 
         elif expr.func is tri:
             warn('Laplace transform ignores tri(t) for t < 0')
-            return 1 / s - (1 - sym.exp(-s / scale)) / (scale * s**2)
+            scale = abs(scale)
+            return 1 / s - scale * (1 - sym.exp(-s / scale)) / s**2
+
+        elif expr.func in (ramp, rampstep) and scale.is_negative:
+            # The function is zero for t > 0.
+            return sym.S.Zero
 
         elif expr.func is ramp:
             return scale / s**2
 
         elif expr.func is rampstep:
-            return (1 - sym.exp(-s / scale)) / s**2
+            return scale * (1 - sym.exp(-s / scale)) / s**2
 
         return None
+
+    def remove_before_zero(self, expr, t):
+        """Simplify Heaviside steps and Dirac deltas that do not change for
+        t >= 0 since the unilateral Laplace transform ignores t < 0."""
+
+        def step(arg, *args):
+            scale, shift = scale_shift(arg, t)
+            if scale.is_positive and shift.is_positive:
+                return sym.S.One
+            elif scale.is_negative and shift.is_nonpositive:
+                return sym.S.Zero
+            return sym.Heaviside(arg, *args)
+
+        def delta(arg, *args):
+            scale, shift = scale_shift(arg, t)
+            if (shift / scale).is_positive:
+                return sym.S.Zero
+            return sym.DiracDelta(arg, *args)
+
+        def is_linear(expr, func):
+            return (expr.is_Function and expr.func == func and
+                    expr.args[0].is_polynomial(t) and
+                    expr.args[0].as_poly(t).is_linear)
+
+        expr = expr.replace(lambda e: is_linear(e, sym.Heaviside),
+                            lambda e: step(*e.args))
+        return expr.replace(lambda e: is_linear(e, sym.DiracDelta),
+                            lambda e: delta(*e.args))
 
     def term(self, expr, t, s, **kwargs):
 
@@ -323,10 +374,8 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
         if expr.has(AppliedUndef):
 
-            if (expr.is_Mul and len(expr.args) == 2 and
-                isinstance(expr.args[0], sym.DiracDelta) and
-                    isinstance(expr.args[1], (AppliedUndef, sym.Subs))):
-                return expr.args[1]
+            if expr.is_Mul and expr.has(sym.DiracDelta):
+                return self.dirac_delta_product(expr, t, s) * const
 
             if expr.has(sym.Derivative):
                 return self.derivative_undef(expr, t, s, **kwargs) * const
@@ -350,6 +399,10 @@ class LaplaceTransformer(UnilateralForwardTransformer):
             if result is not None:
                 return result * const
             expr = expand_functions(expr, t)
+
+        expr2 = self.remove_before_zero(expr, t)
+        if expr2 != expr:
+            return self.term(expr2, t, s, **kwargs) * const
 
         if expr.has(sym.Heaviside(t)):
             return self.integrate_0(expr.replace(sym.Heaviside(t), 1), t, s) * const

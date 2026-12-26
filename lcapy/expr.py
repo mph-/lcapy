@@ -2337,8 +2337,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             def psinc(M, arg):
                 """Periodic sinc."""
 
-                D = np.sin(np.pi * arg)
-                return 1.0 if D == 0 else np.sin(M * np.pi * arg) / (M * D)
+                m = np.round(np.real(arg))
+                if arg == m:
+                    # Avoid 0 / 0.
+                    return (-1.0)**(m * (M - 1))
+                return np.sin(M * np.pi * arg) / (M * np.sin(np.pi * arg))
 
             def trap(arg, alpha):
 
@@ -2438,6 +2441,25 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                                'comb': comb},
                               "scipy", "numpy", "math", "sympy"])
 
+            def find_limit(arg):
+                try:
+                    return expr.limit(var, arg)
+                except NotImplementedError as e:
+                    error = e
+
+                # SymPy cannot find the limit of atan2(y, x) if both y and x
+                # vary, so find the limits of y and x instead.
+                def atan2_limit(y, x):
+                    y0 = y.limit(var, arg)
+                    x0 = x.limit(var, arg)
+                    if y0 / x0 is sym.nan:
+                        # Both limits are zero or both are infinite.
+                        raise error
+                    # Use NumPy since sym.atan2(-oo, -1) is NaN.
+                    return sym.Float(np.arctan2(float(y0), float(x0)))
+
+                return expr.replace(sym.atan2, atan2_limit).limit(var, arg)
+
             def func(arg):
                 # Lambdify barfs on (-1)**n if for negative values of n.
                 # even if have (-1)**n * Heaviside(n)
@@ -2449,12 +2471,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                 try:
                     result = func1(arg)
                 except ZeroDivisionError:
-                    expr_limit = expr.limit(var, arg)
-                    result = complex(expr_limit)
+                    result = complex(find_limit(arg))
 
                 # If get NaN evaluate limit.  This helps for sin(t) / t.
                 if np.isnan(result):
-                    result = complex(expr.limit(var, arg))
+                    result = complex(find_limit(arg))
                 # u(t) -
                 if np.isinf(result):
                     try:
@@ -3202,17 +3223,17 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         defs = ExprDict()
         K = def1(defs, 'K', K * undef, self.units *
-                 radpers**(len(poles) - len(zeros)))
+                 radpers**(sum(poles.values()) - sum(zeros.values())))
 
         N = 1
         D = 1
-        for m, zero in enumerate(zeros):
+        for m, (zero, num) in enumerate(zeros.items()):
             z = def1(defs, 'z%d' % (m + 1), zero, radpers)
-            N *= sym.Add(self.var, -z.sympy, evaluate=False)
+            N *= sym.Add(self.var, -z.sympy, evaluate=False)**num
 
-        for m, pole in enumerate(poles):
+        for m, (pole, num) in enumerate(poles.items()):
             p = def1(defs, 'p%d' % (m + 1), pole, radpers)
-            D *= sym.Add(self.var, -p.sympy, evaluate=False)
+            D *= sym.Add(self.var, -p.sympy, evaluate=False)**num
 
         result = sym.Mul(K.sympy, sym.Mul(N, sym.Pow(D, -1)), evaluate=False)
         return self.__class__(result, **self.assumptions), defs

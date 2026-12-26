@@ -690,10 +690,10 @@ class LaplaceDomainExpression(LaplaceDomain, Expr):
 
         zeros, poles, K, undef = self._ratfun.as_ZPK()
         result = K * scale
-        for zero in zeros:
-            result *= (1 - exp(zero * dt) / z)
-        for pole in poles:
-            result /= (1 - exp(pole * dt) / z)
+        for zero, num in zeros.items():
+            result *= (1 - exp(zero * dt) / z)**num
+        for pole, num in poles.items():
+            result /= (1 - exp(pole * dt) / z)**num
         result *= undef
 
         result.is_causal = self.is_causal
