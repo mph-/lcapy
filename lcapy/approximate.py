@@ -12,7 +12,7 @@ from math import factorial
 def approximate_fractional_power(expr, var, ndegree=2, ddegree=2):
     """This is an experimental method to approximate s**a, where a is
     fractional, with a rational function using a Pade approximant
-    of order [ndegree, ddegree]."""
+    of order [ndegree, ddegree] around s = 1."""
 
     v = var
 
@@ -37,25 +37,27 @@ def approximate_fractional_power(expr, var, ndegree=2, ddegree=2):
 
         a = expr.args[1]
         n = v * (a + 1) + (1 - a)
-        d = v * (a - 1) + (1 + a)
+        d = v * (1 - a) + (1 + a)
         return n / d
 
     def value2(expr):
 
         a = expr.args[1]
-        n = v**2 * (a**2 + 3 * a + 2) + v * (8 - a**2) + (a**2 - 3 * a + 2)
-        d = v**2 * (a**2 - 3 * a + 2) + v * (8 - a**2) + (a**2 + 3 * a + 2)
+        n = v**2 * (a**2 + 3 * a + 2) + v * (8 - 2 * a**2) + (a**2 - 3 * a + 2)
+        d = v**2 * (a**2 - 3 * a + 2) + v * (8 - 2 * a**2) + (a**2 + 3 * a + 2)
         return n / d
 
-    if ndegree != ddegree:
-        raise ValueError('Require ndegree == ddegree')
+    def value(expr):
 
-    if ndegree == 1:
-        value = value1
-    elif ndegree == 2:
-        value = value2
-    else:
-        raise ValueError('Can only handle degree 1 and 2 at the moment')
+        if ndegree != ddegree:
+            raise ValueError('Require ndegree == ddegree')
+
+        if ndegree == 1:
+            return value1(expr)
+        elif ndegree == 2:
+            return value2(expr)
+        else:
+            raise ValueError('Can only handle degree 1 and 2 at the moment')
 
     expr = expr.replace(query, value)
 
@@ -88,14 +90,17 @@ def approximate_exp(expr, ndegree=1, ddegree=1):
         numer = 0
         denom = 0
 
+        # Common factor of all the coefficients.
+        common = factorial(min(m, n))
+
         for k in range(m + 1):
             scale = (factorial(m + n - k) * factorial(m)) \
-                // (factorial(k) * factorial(m - k) * factorial(m))
+                // (factorial(k) * factorial(m - k) * common)
             numer += scale * arg**k
 
         for k in range(n + 1):
             scale = (factorial(m + n - k) * factorial(n)) \
-                // (factorial(k) * factorial(n - k) * factorial(m))
+                // (factorial(k) * factorial(n - k) * common)
             denom += scale * (-arg)**k
 
         return numer / denom

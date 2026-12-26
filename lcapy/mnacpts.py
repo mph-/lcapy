@@ -1783,14 +1783,17 @@ class L(RLC):
         m = mna._cpt_branch_index(self)
 
         if n1 >= 0:
-            mna._B[n1, m] = 1
-            mna._C[m, n1] = 1
+            mna._B[n1, m] += 1
+            mna._C[m, n1] += 1
         if n2 >= 0:
-            mna._B[n2, m] = -1
-            mna._C[m, n2] = -1
+            mna._B[n2, m] -= 1
+            mna._C[m, n2] -= 1
 
         if mna.kind == 'dc':
-            Z = 0
+            # The current is indeterminate if the inductor is shorted.
+            # In this case, assume a resistance of eps in series so
+            # that the current is zero.
+            Z = eps if n1 == n2 else 0
         else:
             Z = self.Z.sympy
 
@@ -2116,8 +2119,8 @@ class TF3(Cpt):
             mna._B[n4, m1] += 1
             mna._C[m2, n4] -= 1
         if n5 >= 0:
-            mna._B[n5, m1] = alpha1
-            mna._B[n5, m2] = alpha2
+            mna._B[n5, m1] += alpha1
+            mna._B[n5, m2] += alpha2
             mna._C[m1, n5] -= alpha2
             mna._C[m2, n5] -= alpha1
         if n6 >= 0:
@@ -2170,16 +2173,16 @@ class TF4(Cpt):
             mna._B[n6, m3] += 1
             mna._C[m3, n6] -= 1
         if n7 >= 0:
-            mna._B[n5, m1] = alpha2
-            mna._B[n5, m2] = alpha1
-            mna._B[n5, m3] = alpha3
+            mna._B[n7, m1] += alpha1
+            mna._B[n7, m2] += alpha2
+            mna._B[n7, m3] += alpha3
             mna._C[m1, n7] -= alpha2
             mna._C[m2, n7] -= alpha1
             mna._C[m3, n7] -= alpha3
         if n8 >= 0:
-            mna._B[n6, m1] -= alpha2
-            mna._B[n6, m2] -= alpha1
-            mna._B[n6, m3] -= alpha3
+            mna._B[n8, m1] -= alpha1
+            mna._B[n8, m2] -= alpha2
+            mna._B[n8, m3] -= alpha3
             mna._C[m1, n8] += alpha2
             mna._C[m2, n8] += alpha1
             mna._C[m3, n8] += alpha3

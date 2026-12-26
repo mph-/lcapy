@@ -3820,8 +3820,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         if len(terms) > 1:
             result = 0
             for term in terms:
-                result += term.approximate(method,
-                                           ndegree, ddegree, defs, threshold)
+                result += term.approximate(ndegree, ddegree, method,
+                                           defs, threshold)
             return result
 
         if method == 'taylor':

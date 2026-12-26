@@ -198,6 +198,13 @@ class LcapyZTransforms(unittest.TestCase):
         # Need to teach that these are equal
         #self.assertEqual(y1, y2, "integrate")
 
+    def test_ztransform_unknown_sum(self):
+
+        # There is no rule for this one, so the definition is returned.
+        X = expr('sin(n)**2 * u(n)').ZT()
+        self.assertEqual(X, expr('Sum(sin(m)**2 * z**(-m), (m, 0, oo))'),
+                         "sin(n)**2 * u(n)")
+
     def test_convolution(self):
 
         a = expr('a(n)')
