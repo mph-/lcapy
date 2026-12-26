@@ -736,6 +736,61 @@ R2 3 0 1""")
         self.assertEqual(a[3].V, voltage('V * Np2 / Np1'), "incorrect voltage")
         self.assertEqual(a.TF.I, current('V * Ns2 / (Np1 * R1)'), "incorrect current")
 
+    def test_TF3_shared_node(self):
+        """Test three winding transformer connected as autotransformer"""
+
+        a = Circuit("""
+        TF 1 3 2 0 3 0 scss 5 3 1
+        V 4 0 {1}
+        R 4 3 1
+        R1 1 0 1
+        R2 2 0 1""")
+
+        self.assertEqual(a[3].v, voltage('1 / 46'), "incorrect primary voltage")
+        self.assertEqual(a[1].v, voltage('6 / 46'), "incorrect voltage")
+        self.assertEqual(a[2].v, voltage('3 / 46'), "incorrect voltage")
+
+    def test_TF4_load(self):
+        """Test loads are reflected to primary of four winding transformer"""
+
+        a = Circuit("""
+        TF 1 0 2 0 3 0 4 5 sscss 5 3 2 1
+        V 6 0 {1}
+        Rs1 6 4 1
+        Rs2 5 0 1
+        R1 1 0 1
+        R2 2 0 1
+        R3 3 0 1""")
+
+        # The primary sees a conductance of 5**2 + 3**2 + 2**2 = 38.
+        self.assertEqual(a.Rs1.i, current('38 / 77'), "incorrect primary current")
+        self.assertEqual(a.Rs2.i, current('38 / 77'), "incorrect primary current")
+        self.assertEqual(a[1].v, voltage('5 / 77'), "incorrect voltage")
+        self.assertEqual(a[2].v, voltage('3 / 77'), "incorrect voltage")
+        self.assertEqual(a[3].v, voltage('2 / 77'), "incorrect voltage")
+
+    def test_shorted_inductor(self):
+        """Test inductor with both ends connected to the same node"""
+
+        netlist = """
+        V1 1 0 %s
+        R1 1 2 5
+        L1 2 3 1
+        W 2 3
+        R2 3 0 5"""
+
+        a = Circuit(netlist % 'step 10')
+        self.assertEqual(a.R1.I(s), current(1 / s), "incorrect s current")
+        self.assertEqual(a[3].V(s), voltage(5 / s), "incorrect s voltage")
+        self.assertEqual(a.L1.I(s), current(0 * s), "incorrect s inductor current")
+
+        a = Circuit(netlist % 'ac 10 0 3')
+        self.assertEqual(a.R1.i, current('cos(3 * t)'), "incorrect ac current")
+
+        a = Circuit(netlist % 'dc 10')
+        self.assertEqual(a.R1.I.dc, 1, "incorrect dc current")
+        self.assertEqual(a.L1.I.dc, 0, "incorrect dc inductor current")
+
     def test_TVtriode(self):
         """ Test thermionic valve triode"""
 
