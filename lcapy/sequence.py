@@ -667,26 +667,21 @@ class Sequence(ExprList, SeqDomain):
             a = [1]
 
         x = self.vals
+        b = list(b)
+        a = list(a)
         y = []
 
-        a0 = a[0]
+        for n in range(len(x)):
+            yn = expr(0)
 
-        for n, x1 in enumerate(x):
-            y.append(expr(0))
+            # Samples before the start of the sequence are zero.
+            for m, b1 in enumerate(b[0:n + 1]):
+                yn += b1 * x[n - m]
 
-            for m, b1 in enumerate(b):
-                try:
-                    y[-1] += b1 * x[n - m] / a0
-                except:
-                    pass
+            for m, a1 in enumerate(a[1:n + 1], 1):
+                yn -= a1 * y[n - m]
 
-            yn = y[-1]
-            for m, a1 in enumerate(a[1:]):
-                try:
-                    yn += a1 * y[-m - 2] / a0
-                except:
-                    pass
-            y[-1] = yn
+            y.append(yn / a[0])
 
         return self.__class__(y, self.n)
 
