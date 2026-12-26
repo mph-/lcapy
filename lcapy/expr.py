@@ -2468,10 +2468,20 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
                 if is_causal and arg < 0:
                     return 0
+
+                # NumPy integers overflow silently and cannot be raised
+                # to a negative power, unlike Python integers.
+                if isinstance(arg, np.integer):
+                    arg = int(arg)
+
                 try:
                     result = func1(arg)
                 except ZeroDivisionError:
                     result = complex(find_limit(arg))
+
+                if isinstance(result, int):
+                    # NumPy cannot check integers over 64 bits for NaN.
+                    return result
 
                 # If get NaN evaluate limit.  This helps for sin(t) / t.
                 if np.isnan(result):

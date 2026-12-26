@@ -6,6 +6,7 @@ from lcapy.fexpr import FourierDomainExpression
 from lcapy.omegaexpr import AngularFourierDomainExpression
 
 import cmath
+import numpy as np
 import unittest
 
 
@@ -298,6 +299,26 @@ class LcapyCoreTester(unittest.TestCase):
         self.assertEqual(a.evaluate(2), 4.0, "scalar evaluate incorrect.")
         self.assertEqual(a.evaluate((2, 3))[
                          1], 9.0, "vector evaluate incorrect.")
+
+    def test_evaluate_numpy_integers(self):
+        """Check evaluate with NumPy integers
+
+        """
+        self.assertEqual(expr('2**(-n)').evaluate(np.arange(3)).tolist(),
+                         [1, 0.5, 0.25], "negative power")
+        self.assertEqual(expr('2**(-n)').evaluate(np.int64(3)), 0.125,
+                         "scalar negative power")
+
+        # These do not fit in an int64.
+        self.assertEqual((t**3).evaluate(np.array([1, 3000000])).tolist(),
+                         [1, 2.7e19], "t**3")
+        self.assertEqual(expr('10**n').evaluate(np.array([1, 19, 20])).tolist(),
+                         [10, 1e19, 1e20], "10**n array")
+        self.assertEqual(expr('10**n').evaluate((1, 19, 20)).tolist(),
+                         [10, 1e19, 1e20], "10**n tuple")
+
+        self.assertEqual(expr('n - 1').evaluate(np.array([0, 2], dtype=np.uint8)).tolist(),
+                         [-1, 1], "unsigned")
 
     def test_expr(self):
         """Check expr
