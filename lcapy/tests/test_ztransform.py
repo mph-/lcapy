@@ -245,6 +245,34 @@ class LcapyZTransforms(unittest.TestCase):
 
             np.testing.assert_allclose(result, expected, err_msg=string)
 
+    def test_matched_ztransform_scale(self):
+
+        # Each factor (s + a) maps to (1 - exp(-a * dt) / z) / dt.
+        p1 = 1 - exp(-dt) / z
+        p2 = 1 - exp(-2 * dt) / z
+        H = transfer(1 / ((s + 1) * (s + 2)))
+        self.assertEqual(H.discretize('matched-Z'), dt**2 / (p1 * p2),
+                         "two excess poles")
+
+        H = transfer((s + 2) / (s + 1))
+        self.assertEqual(H.discretize('matched-Z'), p2 / p1,
+                         "no excess poles")
+
+        # For a signal, v[n] approximates v(n * dt).
+        V = voltage(1 / ((s + 1) * (s + 2)))
+        self.assertEqual(V.discretize('matched-Z'), dt / (p1 * p2), "signal")
+
+    def test_simpson_scale(self):
+
+        # Simpson's rule substitutes s with the value below.
+        sz = (3 / dt) * (z**2 - 1) / (z**2 + 4 * z + 1)
+
+        H = transfer(1 / (s + 2))
+        self.assertEqual(H.discretize('simpson'), 1 / (sz + 2), "ratio")
+
+        V = voltage(1 / (s + 2))
+        self.assertEqual(V.discretize('simpson'), 1 / (sz + 2) / dt, "signal")
+
     def test_matched_ztransform_repeated_roots(self):
 
         H = (s + 1)**2 / (s + 2)**3
