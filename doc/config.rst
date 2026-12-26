@@ -9,13 +9,13 @@ Resource parameters
 Run-time configuration is controlled by the `rcParams` object.   This is a dictionary of name/value pairs.
 The default values can be overriden, for example,
 
-   >>> rcParams['style.schematic'] = 'european'
+   >>> rcParams['schematics.style'] = 'european'
 
 The default values can also be overridden using an `lcapyrc` file.   This is loaded if it is found in the `.lcapy` directory of the user's home directory.  If an `lcapyrc` file is found in the current working directory it is loaded as well.
 
 Each entry in an `lcapyrc` file is a colon separated name/value pairs.  Entries starting with a `#` are ignored.  Here's an example:
 
-    style.schematic: european
+    schematics.style: european
 
 
 The default entries for `rcParams` are:
