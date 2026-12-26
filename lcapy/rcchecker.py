@@ -35,5 +35,5 @@ class RcChecker:
 
         if val not in options:
             s = ', '.join(options)
-            return ValueError(f'Invalid value {val}, options: {s}')
+            raise ValueError(f'Invalid value {val}, options: {s}')
         return val

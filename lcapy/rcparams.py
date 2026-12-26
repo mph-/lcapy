@@ -30,7 +30,7 @@ class RcParams(dict):
             options = d[1]
             if val not in options:
                 s = ', '.join(options)
-                return ValueError(f'Invalid value {val} for {key}, options: {s}')
+                raise ValueError(f'Invalid value {val} for {key}, options: {s}')
         else:
             val = d[1](val)
 
