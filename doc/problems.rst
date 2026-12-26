@@ -25,7 +25,7 @@ A number of symbols are predefined by Lcapy and Sympy including:
 - `u` for unit step (Heaviside function)
 - `H` for Heaviside function
 - `I` for imaginary operator
-- `jf`, `jw, `f`, `k`, `n`, `s`, `t`, `w`, `z` for domain variables
+- `jf`, `jw`, `f`, `k`, `n`, `s`, `t`, `w`, `z` for domain variables
 
 
 .. _floating-point:
