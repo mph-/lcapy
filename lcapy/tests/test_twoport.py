@@ -477,6 +477,28 @@ C1 5 6; down=1.5
         self.assertEqual(BMatrix.Tsection(Z1, Z2, Z3).Zparams.simplify(),
                          ZMatrix.Tsection(Z1, Z2, Z3), "BMatrix.Tsection")
 
+    def test_amplifier_params(self):
+        """Check the amplifier B matrices against their G and H matrices"""
+
+        from lcapy.twoport import BMatrix
+
+        Af = 10
+        Ar = Rational(1, 1000)
+        immittance1 = Rational(1, 100)
+        immittance2 = 5
+        expected = ((immittance1, Ar), (Af, immittance2))
+
+        voltage = BMatrix.voltage_amplifier(Af, Ar, immittance1, immittance2)
+        current = BMatrix.current_amplifier(Af, Ar, immittance1, immittance2)
+
+        for params in (voltage.Gparams, current.Hparams):
+            for row in range(2):
+                for col in range(2):
+                    self.assertEqual(params[row, col].sympy,
+                                     expected[row][col])
+
+        self.assertEqual(IdealCurrentAmplifier(3).Igain12.sympy, 3)
+
     def test_reverse_gains(self):
         """Check reverse gains do not depend on the parameters used"""
 
