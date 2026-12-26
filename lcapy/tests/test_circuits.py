@@ -1266,6 +1266,46 @@ V2 3 0 ac
         cct = Circuit('V1 1 0 step\nR1 2 0\nC1 2 0')
         self.assertEqual(cct.transfer(1, 0, 2, 0), 0, 'not connected')
 
+    def test_transfer_loaded_output(self):
+        """Check transfer functions to a node inside a longer network"""
+
+        net = 'L1 1 2 2\nC2 2 0 3\nL2 2 3 4\nC3 3 0 5\nR3 3 0 2'
+        # The impedance at node 2 without L1.
+        Z = 1 / (3 * s + 1 / (4 * s + 1 / (5 * s + 0.5)))
+        H = (Z / (2 * s + Z)).simplify()
+
+        for source in ('V1 1 0 step', 'V1 1 0 step\nC1 1 0 1',
+                       'V1 5 0 step\nR1 5 0 1\nE1 1 0 5 0 1',
+                       'R1 1 0 1'):
+            cct = Circuit(source + '\n' + net)
+            for method in ('transfer', 'voltage_gain'):
+                H1 = getattr(cct, method)(1, 0, 2, 0)
+                self.assertEqual(H1.simplify(), H, source)
+
+        cct = Circuit('R1 1 0 1\n' + net)
+        Z21 = (Z / (1 + 2 * s + Z)).simplify()
+        self.assertEqual(cct.transimpedance(1, 0, 2, 0).simplify(), Z21)
+
+        # The short-circuit at the output bypasses the rest of the network.
+        self.assertEqual(cct.current_gain(1, 0, 2, 0).simplify(),
+                         (-1 / (1 + 2 * s)).simplify())
+        self.assertEqual(cct.transadmittance(1, 0, 2, 0).simplify(),
+                         -1 / (2 * s))
+
+        # ladder() ignores the rest of the network.
+        self.assertEqual(cct.ladder(1, 0, 2, 0).voltage_gain.simplify(),
+                         1 / (6 * s**2 + 1))
+
+    def test_transfer_ladder_with_rheostat(self):
+        """Check that a load connected to the wiper is not ignored"""
+
+        net = 'V1 1 0 step\nR1 1 0 1\nR2 1 2 2\nC1 2 0 3\nR3 2 3 4\n'
+        # Both have 6 ohm between node 3 and ground.
+        cct1 = Circuit(net + 'RV1 4 0 3 10 0.6')
+        cct2 = Circuit(net + 'R4 3 0 6')
+        self.assertEqual(cct1.transfer(1, 0, 3, 0).simplify(),
+                         cct2.transfer(1, 0, 3, 0).simplify())
+
     def test_annotate_deprecated(self):
         """Check the deprecated annotate_voltage and annotate_current"""
 
