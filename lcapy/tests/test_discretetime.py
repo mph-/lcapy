@@ -39,6 +39,13 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(x.as_impulses(), e, "as_impulses")
         self.assertEqual(x.zeropad(2), y, "zeropad")
+
+        # The zeros follow the last sample, wherever the sequence starts
+        for start in (-2, 3):
+            xs = seq((1, 2), ni=(start, start + 1)).zeropad(2)
+            self.assertEqual(list(xs.vals), [1, 2, 0, 0], "zeropad vals")
+            self.assertEqual(list(xs.n), list(range(start, start + 4)),
+                             "zeropad indices")
         self.assertEqual(x.prune(), x, "prune")
         self.assertEqual(y.extent, 3, "extent")
         self.assertEqual(y.origin, 0, "origin")
