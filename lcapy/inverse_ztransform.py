@@ -88,14 +88,12 @@ class InverseZTransformer(UnilateralInverseTransformer):
         # but can be simplified.
         # In general, 1 / (z**m * (z - a)) becomes a**n * u[n - m]
 
-        if (len(expr.args) == 2 and expr.args[1].is_Pow and
-            expr.args[1].args[0].is_Add and
-            expr.args[1].args[0].args[0] == -1 and
-                expr.args[1].args[0].args[1] == z):
+        if len(expr.args) == 2 and expr.args[1] == 1 / (z - 1):
 
             delay = None
             if expr.args[0] == z:
-                delay = 1
+                warn('Dodgy z-transform 1.  Have advance of unit step.')
+                delay = -1
             elif expr.args[0].is_Pow and expr.args[0].args[0] == z:
                 a = expr.args[0].args[1]
                 if a.is_positive:
@@ -127,7 +125,7 @@ class InverseZTransformer(UnilateralInverseTransformer):
             Qpoly = sym.Poly(Q, z)
             C = Qpoly.all_coeffs()
             for m, c in enumerate(C):
-                cresult += c * UnitImpulse(n - len(C) + m + 1)
+                cresult += c * UnitImpulse(n + len(C) - m)
 
         # There is problem with determining residues if
         # have 1/(z*(-a/z + 1)) instead of 1/(-a + z).  Hopefully,

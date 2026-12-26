@@ -395,7 +395,13 @@ class TimeDomainExpression(TimeDomain, Expr):
         result = result.as_quantity(self.quantity)
         return result
 
+    def next_timestep(self):
+        """Replace t with t + dt"""
 
+        from .sym import tsym, dt
+
+        result = self.sympy.replace(tsym, tsym + dt)
+        return self.__class__(result, **self.assumptions)
 
 class TimeDomainImpulseResponse(TimeDomainExpression):
     """Time-domain impulse response."""

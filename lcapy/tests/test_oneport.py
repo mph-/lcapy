@@ -334,3 +334,11 @@ class LcapyOneportTester(unittest.TestCase):
         self.assertEqual(a.current_equation('V(s)', 's'),
                          a.current_equation('v(t)', 't')(s),
                          "L current_equation in t-domain")
+
+    def test_simplify_arbitrary_sources(self):
+
+        a = (V(5) + V('V1')).simplify()
+        self.assertEqual(a.Voc(t), voltage('5 + V1'), "series V")
+
+        a = (I(5) | I('I1')).simplify()
+        self.assertEqual(a.Isc(t), current('5 + I1'), "parallel I")

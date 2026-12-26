@@ -73,3 +73,44 @@ def test_include_requires_filename(line):
 def test_include_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         Circuit('.include %s\nR1 1 0 1\n' % (tmp_path / 'missing.sch'))
+
+
+def test_missing_named_include_preserves_namespace_and_alias(tmp_path):
+    known = tmp_path / 'model with spaces.sch'
+    known.write_text('R1 1 0 10\n')
+    cct = Circuit()
+    with pytest.raises(FileNotFoundError):
+        cct.add(f'.include {tmp_path / "missing.sch"} as missing')
+    cct.add(f'.include {known} as valid')
+    assert list(cct.elements) == ['valid.R1']
+    assert cct.namespace == ''
+    assert cct.subnetlists == {'valid': str(known)}
+
+
+def test_failed_named_include_override_keeps_existing_alias(tmp_path):
+    known = tmp_path / 'known.sch'
+    known.write_text('R1 1 0 10\n')
+    cct = Circuit()
+    cct.add(f'.include {known} as active')
+    with pytest.warns(UserWarning, match='Overriding subnetlist'):
+        with pytest.raises(FileNotFoundError):
+            cct.add(f'.include {tmp_path / "missing.sch"} as active')
+    assert list(cct.elements) == ['active.R1']
+    assert cct.namespace == ''
+    assert cct.subnetlists == {'active': str(known)}
+
+
+def test_include_override_warning_as_error_does_not_leak_namespace(tmp_path):
+    from warnings import catch_warnings, simplefilter
+
+    known = tmp_path / 'known.sch'
+    known.write_text('R1 1 0 10\n')
+    cct = Circuit()
+    cct.add(f'.include {known} as active')
+    with catch_warnings():
+        simplefilter('error', UserWarning)
+        with pytest.raises(UserWarning, match='Overriding subnetlist'):
+            cct.add(f'.include {tmp_path / "missing.sch"} as active')
+    assert list(cct.elements) == ['active.R1']
+    assert cct.namespace == ''
+    assert cct.subnetlists == {'active': str(known)}

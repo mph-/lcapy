@@ -23,7 +23,8 @@ from sympy.core.function import AppliedUndef
 from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
 from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
 from sympy import fourier_transform as sympy_fourier_transform, Function
-from sympy import conjugate, Derivative
+from sympy import cancel, conjugate, Derivative, diff, factorial, fraction, im
+from sympy import Mul, roots
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
@@ -195,7 +196,7 @@ class FourierTransformer(BilateralForwardTransformer):
             # Check for trap(t, 0) = rect(t)
             if alpha == 0:
                 return sincn(f)
-            return alpha * sincn(f) * sincn(alpha * f)
+            return sincn(f) * sincn(alpha * f)
         elif func == Heaviside:
             return 1 / (I * 2 * pi * f) + DiracDelta(f) / 2
         elif func == sincn:
@@ -206,6 +207,47 @@ class FourierTransformer(BilateralForwardTransformer):
             return sincn(f)
 
         return None
+
+    def rational_function(self, expr, t, f):
+        """Handle a rational function of t using the residues at its poles.
+        For a real pole, this gives the principal value."""
+
+        if not expr.is_rational_function(t) or expr.is_polynomial(t):
+            return None
+
+        N, D = [foo.as_poly(t) for foo in fraction(cancel(expr))]
+        poles = roots(D)
+        if sum(poles.values()) != D.degree():
+            return None
+
+        Q, R = N.div(D)
+        # Note, f is negated for an inverse transform.
+        sf = -f if self.is_inverse else f
+
+        result = 0
+        for pole, order in poles.items():
+            imag_part = im(pole)
+            if imag_part.is_number:
+                imag_part = imag_part.evalf(chop=True)
+
+            # The result is non-zero on the side where the exponential decays.
+            if imag_part.is_zero:
+                side = -sign(sf) / 2
+            elif imag_part.is_negative:
+                side = -Heaviside(sf)
+            elif imag_part.is_positive:
+                side = Heaviside(-sf)
+            else:
+                return None
+
+            others = [(t - p)**n for p, n in poles.items() if p != pole]
+            foo = R.as_expr() / Mul(D.LC(), *others) * exp(-I * 2 * pi * sf * t)
+            residue = diff(foo, t, order - 1).subs(t, pole) / factorial(order - 1)
+            result += I * 2 * pi * residue * side
+
+        if not Q.is_zero:
+            result += self.term(Q.as_expr(), t, f)
+        return result
 
     def common(self, expr, t, f):
 
@@ -257,56 +299,31 @@ class FourierTransformer(BilateralForwardTransformer):
               expr.args[1].func == Heaviside and expr.args[1].args[0] == t):
             e = exp(I * 2 * pi * sf)
             return I * DiracDelta(f, 1) / (4 * pi) * e - 1 / (4 * pi**2 * f**2) * e
-        # exp(c1 * t + c0) * u(t)
+        # exp(c1 * t + c0) * u(t) or exp(c1 * t + c0) * u(-t)
         elif (expr.is_Mul and len(expr.args) == 2 and
               expr.args[1].is_Function and expr.args[1].func == exp and
               expr.args[1].args[0].is_polynomial(t) and
               expr.args[1].args[0].as_poly(t).is_linear and
               expr.args[0].is_Function and
               expr.args[0].func == Heaviside and
-              expr.args[0].args[0] == t):
+              expr.args[0].args[0] in (t, -t)):
             foo = expr.args[1].args[0]
             c0 = foo.coeff(t, 0)
             c1 = foo.coeff(t, 1)
-            return exp(c0) / (I * 2 * pi * sf - c1)
+            result = exp(c0) / (I * 2 * pi * sf - c1)
+            return result if expr.args[0].args[0] == t else -result
 
         # Sympy incorrectly gives exp(-a * t) instead of exp(-a * t) * Heaviside(t)
         elif expr.is_Pow and expr.args[1] == -1 and expr.args[0].has(t):
             foo = expr.args[0]
 
-            if (foo.is_polynomial(t) and foo.as_poly(t).is_linear and
-                foo.is_complex):
-                c0 = foo.coeff(t, 0)
-                c1 = foo.coeff(t, 1)
-                s = (2 * pi * I) / c1
-                return s * exp(c0 * sf * s) * Heaviside(-sf)
-            elif foo.is_Function and foo.func == cosh and foo.args[0] == t:
+            if foo.is_Function and foo.func == cosh and foo.args[0] == t:
                 return pi / cosh(pi**2 * sf)
             elif foo.is_Function and foo.func == sinh and foo.args[0] == t:
                 return -I * pi * tanh(pi**2 * sf)
             elif foo.is_Function and foo.func == tanh and expr.args[0] == t:
                 return -I * pi / sinh(pi**2 * sf)
 
-        elif (expr.is_Mul and expr.args[0] == t and
-              expr.args[1].is_Pow and expr.args[1].args[1] == -1 and
-              expr.args[1].args[0].is_Add and
-              not (expr.args[1].args[0].args[0] / t).has(t) and
-              not expr.args[1].args[0].args[1].has(t)):
-            a = expr.args[1].args[0].args[0] / t
-            b = expr.args[1].args[0].args[1] * I
-
-            # t / (a * t - j * b)
-            return DiracDelta(f) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(sf)
-        elif (expr.is_Mul and expr.args[0] == t and
-              expr.args[1].is_Pow and expr.args[1].args[1] == -1 and
-              expr.args[1].args[0].is_Add and
-              not (expr.args[1].args[0].args[1] / t).has(t) and
-              not expr.args[1].args[0].args[0].has(t)):
-            b = expr.args[1].args[0].args[0] * I
-            a = expr.args[1].args[0].args[1] / t
-
-            # t / (j * b - a * t)
-            return DiracDelta(f) / a - 2 * pi * b / a**2 * exp(2 * pi * b / a * sf) * Heaviside(sf)
         elif expr.is_Function and expr.func == conjugate:
             result1 = self.term(expr.args[0], t, -f)
             result2 = conjugate(result1)
@@ -345,6 +362,10 @@ class FourierTransformer(BilateralForwardTransformer):
                 return result
 
     def single(self, expr, t, f, use_sympy=True):
+
+        result = self.rational_function(expr, t, f)
+        if result is not None:
+            return result
 
         result = self.simple(expr, t, f)
         if result is not None:
@@ -395,7 +416,7 @@ class FourierTransformer(BilateralForwardTransformer):
         const, expr = factor_const(expr, t)
         if expr == 1:
             # Handle constant to simplify tests below
-            return self.single(expr, t, f, use_sympy=False)
+            return const * self.single(expr, t, f, use_sympy=False)
 
         if expr.has(Integral):
             # Handle convolution integrals
