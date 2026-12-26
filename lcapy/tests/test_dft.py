@@ -89,3 +89,18 @@ class LcapyTester(unittest.TestCase):
         expected = np.exp(-2j * np.pi * np.outer(n, n) / N) @ (-1.0)**n
 
         np.testing.assert_allclose(result, expected, atol=1e-9)
+
+    def test_DFT_evaluate_impulse_bin(self):
+
+        # Bin 0 has another value than the limit of the other bins.
+        N = 8
+        n = np.arange(N, dtype=float)
+
+        for string, x in (('n', n), ('n**2', n**2), ('2 * n + 1', 2 * n + 1)):
+            X = nexpr(string).DFT(N=N, evaluate=True)
+            np.testing.assert_allclose(X.evaluate(n), np.fft.fft(x),
+                                       atol=1e-9, err_msg=string)
+
+        x = kexpr('k * exp(-j * 2 * pi * k / 8)').IDFT(N=N, evaluate=True)
+        expected = np.fft.ifft(n * np.exp(-2j * np.pi * n / N))
+        np.testing.assert_allclose(x.evaluate(n), expected, atol=1e-9)
