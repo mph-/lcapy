@@ -47,15 +47,17 @@ def approximate_fractional_power(expr, var, ndegree=2, ddegree=2):
         d = v**2 * (a**2 - 3 * a + 2) + v * (8 - a**2) + (a**2 + 3 * a + 2)
         return n / d
 
-    if ndegree != ddegree:
-        raise ValueError('Require ndegree == ddegree')
+    def value(expr):
 
-    if ndegree == 1:
-        value = value1
-    elif ndegree == 2:
-        value = value2
-    else:
-        raise ValueError('Can only handle degree 1 and 2 at the moment')
+        if ndegree != ddegree:
+            raise ValueError('Require ndegree == ddegree')
+
+        if ndegree == 1:
+            return value1(expr)
+        elif ndegree == 2:
+            return value2(expr)
+        else:
+            raise ValueError('Can only handle degree 1 and 2 at the moment')
 
     expr = expr.replace(query, value)
 
