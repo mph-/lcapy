@@ -107,6 +107,8 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(2 * sinc(t).FT(), 2 * rect(f))
         self.assertEqual(sinc(2 * t).FT(), rect(f / 2) / 2)
+        self.assertEqual(expr('sinc(2 * t)').FT(), rect(f / 2) / 2)
+        self.assertEqual(Circuit('''\nV1 1 0 {sinc(t)}''').V1.V(f), rect(f))
 
         self.assertEqual((rect(t) * cos(2 * pi * t)).FT(),
                          sinc(f - 1) / 2 + sinc(f + 1) / 2)

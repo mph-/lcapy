@@ -69,6 +69,8 @@ global_dict.update({
     'rect': rect,
     'tri': tri,
     'trap': trap,
+    # SymPy uses the unnormalized form for sinc.
+    'sinc': sincn,
     'sincn': sincn,
     'sincu': sincu,
     'psinc': psinc,
