@@ -177,14 +177,18 @@ class StateSpace(StateSpaceBase):
 
     @cached_property
     def Lambda(self):
-        """Diagonal matrix of eigenvalues."""
+        """Diagonal matrix of eigenvalues.
 
-        # Perhaps faster to use diagonalize
-        # E, L = self.A.diagonalize()
-        # return L
+        The eigenvalues are in the same order as the eigenvectors in
+        the modal matrix `M`, so `A = M * Lambda * M.inv()`."""
 
-        e = self.eigenvalues
-        return LaplaceDomainMatrix(diag(*e))
+        A = self._A.sympy
+        if not A.is_diagonalizable():
+            # There is no modal matrix to match.
+            return LaplaceDomainMatrix(diag(*self.eigenvalues))
+
+        E, L = A.diagonalize()
+        return LaplaceDomainMatrix(L)
 
     @cached_property
     def M(self):

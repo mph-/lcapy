@@ -523,8 +523,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
             deprecated_since_version="1.0",
             issue=61
         ).warn()
-        return self.annotate_voltages(cpts, domainvar=domainvar,
-                                      pos=pos, evalf=True, num_digits=3)
+        return self.annotate_voltages(cpts, domainvar=domainvar, pos=pos)
 
     def annotate_current(self, cpts, domainvar=None, flow=False, pos=''):
         LcapyDeprecationWarning(
@@ -534,7 +533,7 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
             issue=61
         ).warn()
         return self.annotate_currents(cpts, domainvar=domainvar, flow=flow,
-                                      pos=pos, evalf=True, num_digits=3)
+                                      pos=pos)
 
     def apply_test_current_source(self, Np, Nm=None):
         """This copies the netlist, kills all the sources, and applies a Dirac
@@ -572,11 +571,11 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
         Np, Nm = new._check_nodes(Np, Nm)
 
-        for name in self.across_nodes(Np, Nm):
-            if self[name].is_voltage_source:
-                warn('Removing voltage source %s across input nodes %s, %s' %
-                     (name, Np, Nm))
-                new.remove(name)
+        names = self._voltage_sources_across(Np, Nm)
+        if names:
+            warn('Removing voltage source %s across input nodes %s, %s' %
+                 (', '.join(names), Np, Nm))
+            new = new.prune(names)
 
         # Kill the other independent sources
         new = new.kill()

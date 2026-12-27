@@ -131,7 +131,7 @@ class LoopAnalysis(object):
     @property
     def num_loops(self):
 
-        return len(self.cg.basis_loops)
+        return len(self.loops())
 
     def mesh_currents(self):
         """Return list of mesh current names."""

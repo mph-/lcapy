@@ -651,6 +651,8 @@ class NetlistMixin(object):
                     net = cpt._zero()
                 else:
                     net = cpt._kill()
+            elif 'ICs' in sourcenames and cpt.has_ic:
+                net = cpt._kill()
             else:
                 net = cpt._copy()
             new._add(net)

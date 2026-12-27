@@ -422,3 +422,74 @@ C1 5 6; down=1.5
         Vgain = expr('1 / (C1 * R1 * s + 1)')
 
         self.assertEqual(Vgain, Vgain1, 'voltage gain')
+
+    def test_ZMatrix_Lsection(self):
+        """Check ZMatrix.Lsection"""
+
+        from lcapy.twoport import ZMatrix
+
+        Z1 = impedance('Z1')
+        Z2 = impedance('Z2')
+        Z = ZMatrix.Lsection(Z1, Z2)
+
+        self.assertEqual(Z, ZMatrix(((Z1 + Z2, Z2), (Z2, Z2))),
+                         "ZMatrix.Lsection incorrect.")
+        self.assertEqual(Z, ZMatrix.Tsection(Z1, Z2, 0),
+                         "ZMatrix.Lsection not a Tsection with Z3=0.")
+
+    def test_wye_delta(self):
+        """Check conversion between T and pi sections"""
+
+        from lcapy.twoport import AMatrix, ZMatrix
+
+        # These are different so that the order is checked.
+        T1 = TSection(R(1), R(2), R(3))
+        P1 = T1.Pisection()
+        self.assertEqual(P1, PiSection(R(Rational(11, 3)), R(Rational(11, 2)),
+                                       R(11)), "Pisection")
+        self.assertEqual(P1.Tsection(), T1, "Tsection")
+
+        T2 = TSection(R('R1'), C('C1'), L('L1'))
+        P2 = T2.Pisection()
+        self.assertEqual(P2.Zparams.simplify(), T2.Zparams.simplify(),
+                         "Pisection Zparams")
+        self.assertEqual(P2.Tsection().Zparams.simplify(),
+                         T2.Zparams.simplify(), "Tsection Zparams")
+
+        Z = [impedance('Z%d * s' % i) for i in (1, 2, 3)]
+        self.assertEqual(ZMatrix.Pisection(*Z).simplify(),
+                         AMatrix.Pisection(*Z).Zparams.simplify(),
+                         "ZMatrix.Pisection")
+
+        with self.assertRaises(ValueError):
+            TSection(R(1) + Vdc(2), R(2), R(3)).Pisection()
+    def test_BMatrix_sections(self):
+        """Check BMatrix.Lsection and BMatrix.Tsection"""
+
+        from lcapy.twoport import BMatrix, ZMatrix
+
+        Z1 = impedance('Z1')
+        Z2 = impedance('Z2')
+        Z3 = impedance('Z3')
+
+        self.assertEqual(BMatrix.Lsection(Z1, Z2).Zparams.simplify(),
+                         ZMatrix.Lsection(Z1, Z2), "BMatrix.Lsection")
+        self.assertEqual(BMatrix.Tsection(Z1, Z2, Z3).Zparams.simplify(),
+                         ZMatrix.Tsection(Z1, Z2, Z3), "BMatrix.Tsection")
+
+    def test_reverse_gains(self):
+        """Check reverse gains do not depend on the parameters used"""
+
+        from lcapy.twoport import ZMatrix
+
+        # This is not reciprocal, so mixing up Z12 and Z21 is detected.
+        Z = ZMatrix(((5, 2), (3, 7)))
+
+        for name in 'ABGHSTYZ':
+            params = getattr(Z, name + 'params')
+            # I1 / I2 for V1 = 0 is -Z12 / Z11
+            self.assertEqual(params.reverse_current_gain.sympy, Rational(-2, 5),
+                             "%s reverse_current_gain" % name)
+            # I1 / V2 for V1 = 0 is Y12 = -Z12 / det(Z)
+            self.assertEqual(params.reverse_transadmittance.sympy, Rational(-2, 29),
+                             "%s reverse_transadmittance" % name)

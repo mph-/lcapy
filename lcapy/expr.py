@@ -30,7 +30,7 @@ from .functions import sqrt, log10, atan2, gcd, exp, Function, Eq
 from .root import pair_conjugates
 from .units import units, u as uu, dB
 from .utils import (as_N_D, as_sum, remove_images, split_dirac_delta,
-                    expand_functions)
+                    expand_functions, remove_nonnegative_factors)
 import sympy as sym
 from sympy.utilities.lambdify import lambdify
 from sympy import UnevaluatedExpr
@@ -1072,12 +1072,25 @@ class Expr(UndefinedQuantity, ExprPrint, ExprMisc, ExprDomain):
 #        # This is called from sym.sympify
 #        return self.sympy
 
+    def __getstate__(self):
+
+        return self.__dict__.copy()
+
+    def __setstate__(self, state_dict):
+
+        self.__dict__.update(state_dict)
+
     def __getattr__(self, attr):
 
         if False:
             print(self.__class__.__name__, attr)
 
-        expr1 = self.sympy
+        try:
+            expr1 = object.__getattribute__(self, 'sympy')
+        except AttributeError:
+            raise AttributeError("'%s' object has no attribute '%s'" % (
+                self.__class__.__name__, attr)) from None
+
         try:
             a = getattr(expr1, attr)
         except:
@@ -1974,9 +1987,10 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         return self.as_N_D(monic_denominator, use_sympy)
 
-    def rationalize_denominator(self):
-        """Rationalize denominator by multiplying numerator and denominator by
-        complex conjugate of denominator."""
+    def _rationalize_denominator(self):
+        """Return tuple of the expression with a rationalized denominator
+        and the common factor that was cancelled.  If this factor is
+        negative, so is the denominator."""
 
         N = self.N
         D = self.D
@@ -1987,7 +2001,19 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         Nnew = Nnew.real_imag
 
-        return Nnew / Dnew
+        R = Nnew / Dnew
+        return R, sym.cancel(Dnew.sympy / R.D.sympy)
+
+    def rationalize_denominator(self):
+        """Rationalize denominator by multiplying numerator and denominator by
+        complex conjugate of denominator."""
+
+        return self._rationalize_denominator()[0]
+
+    def _scale(self, factor):
+        """Multiply by a SymPy expression without changing the class."""
+
+        return self.__class__(self.sympy * factor, **self.assumptions)
 
     def divide_top_and_bottom(self, factor):
         """Divide numerator and denominator by common factor."""
@@ -2026,7 +2052,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
     @property
     def magnitude(self):
-        """Return magnitude."""
+        """Return magnitude.  The frequency is assumed to be positive."""
 
         from sympy import DiracDelta
 
@@ -2042,9 +2068,10 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             dst.part = 'magnitude'
             return dst
 
-        R = self.rationalize_denominator()
+        R, factor = self._rationalize_denominator()
         N = R.N
-        Dnew = R.D
+        factor = remove_nonnegative_factors(factor, self.var)
+        Dnew = R.D._scale(abs(factor) / factor)
         Nnew = sqrt((N.real**2 + N.imag**2).simplify())
         dst = Nnew / Dnew
 
@@ -2089,14 +2116,17 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
     @property
     def phase(self):
-        """Return phase in radians."""
+        """Return phase in radians.  The frequency is assumed to be
+        positive."""
 
         if self.is_time_domain or self.is_discrete_time_domain:
             raise ValueError(
                 'Cannot determine phase of time-domain expression %s' % self)
 
-        R = self.rationalize_denominator()
-        N = R.N
+        # Keep factors that can be negative, since cancelling them would
+        # change the phase by pi.
+        R, factor = self._rationalize_denominator()
+        N = R.N._scale(remove_nonnegative_factors(factor, self.var))
 
         if N.imag == 0:
             if N.real.is_number:
@@ -2109,7 +2139,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         else:
             if N.real != 0:
                 G = gcd(N.real, N.imag)
-                N = N / G
+                factor = remove_nonnegative_factors(G.sympy, self.var)
+                N = (N / G)._scale(factor)
             dst = atan2(N.imag, N.real)
 
         dst.part = 'phase'
@@ -2306,8 +2337,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             def psinc(M, arg):
                 """Periodic sinc."""
 
-                D = np.sin(np.pi * arg)
-                return 1.0 if D == 0 else np.sin(M * np.pi * arg) / (M * D)
+                m = np.round(np.real(arg))
+                if arg == m:
+                    # Avoid 0 / 0.
+                    return (-1.0)**(m * (M - 1))
+                return np.sin(M * np.pi * arg) / (M * np.sin(np.pi * arg))
 
             def trap(arg, alpha):
 
@@ -2407,6 +2441,25 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                                'comb': comb},
                               "scipy", "numpy", "math", "sympy"])
 
+            def find_limit(arg):
+                try:
+                    return expr.limit(var, arg)
+                except NotImplementedError as e:
+                    error = e
+
+                # SymPy cannot find the limit of atan2(y, x) if both y and x
+                # vary, so find the limits of y and x instead.
+                def atan2_limit(y, x):
+                    y0 = y.limit(var, arg)
+                    x0 = x.limit(var, arg)
+                    if y0 / x0 is sym.nan:
+                        # Both limits are zero or both are infinite.
+                        raise error
+                    # Use NumPy since sym.atan2(-oo, -1) is NaN.
+                    return sym.Float(np.arctan2(float(y0), float(x0)))
+
+                return expr.replace(sym.atan2, atan2_limit).limit(var, arg)
+
             def func(arg):
                 # Lambdify barfs on (-1)**n if for negative values of n.
                 # even if have (-1)**n * Heaviside(n)
@@ -2418,12 +2471,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                 try:
                     result = func1(arg)
                 except ZeroDivisionError:
-                    expr_limit = expr.limit(var, arg)
-                    result = complex(expr_limit)
+                    result = complex(find_limit(arg))
 
                 # If get NaN evaluate limit.  This helps for sin(t) / t.
                 if np.isnan(result):
-                    result = complex(expr.limit(var, arg))
+                    result = complex(find_limit(arg))
                 # u(t) -
                 if np.isinf(result):
                     try:
@@ -2905,14 +2957,12 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         return result
 
     def drop_dt(self):
-        """Replace V(n * dt) with V(n)"""
 
-        return self
+        raise NotImplementedError('Method not applicable for this expression')
 
     def next_timestep(self):
-        """Replace n with n + 1"""
 
-        return self
+        raise NotImplementedError('Method not applicable for this expression')
 
     def integrate(self, arg=None, **kwargs):
         """Integrate expression.
@@ -3173,17 +3223,17 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         defs = ExprDict()
         K = def1(defs, 'K', K * undef, self.units *
-                 radpers**(len(poles) - len(zeros)))
+                 radpers**(sum(poles.values()) - sum(zeros.values())))
 
         N = 1
         D = 1
-        for m, zero in enumerate(zeros):
+        for m, (zero, num) in enumerate(zeros.items()):
             z = def1(defs, 'z%d' % (m + 1), zero, radpers)
-            N *= sym.Add(self.var, -z.sympy, evaluate=False)
+            N *= sym.Add(self.var, -z.sympy, evaluate=False)**num
 
-        for m, pole in enumerate(poles):
+        for m, (pole, num) in enumerate(poles.items()):
             p = def1(defs, 'p%d' % (m + 1), pole, radpers)
-            D *= sym.Add(self.var, -p.sympy, evaluate=False)
+            D *= sym.Add(self.var, -p.sympy, evaluate=False)**num
 
         result = sym.Mul(K.sympy, sym.Mul(N, sym.Pow(D, -1)), evaluate=False)
         return self.__class__(result, **self.assumptions), defs

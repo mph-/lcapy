@@ -32,6 +32,20 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(TimeDomainExpression('v(t/2)').FT().IFT(),
                          TimeDomainExpression('v(t/2)'), "v(t/2)")
 
+    def test_fourier_constant_term(self):
+        """Test transforms of a sum with a constant term"""
+
+        x = expr('3 + 2 * cos(2 * pi * 5 * t)')
+        X = x.FT()
+        self.assertEqual(X, 3 * DiracDelta(f) + DiracDelta(f - 5) +
+                         DiracDelta(f + 5), "FT")
+        self.assertEqual(X.IFT(), x, "IFT(FT)")
+
+        self.assertEqual(expr('a + x(t)').FT(), expr('a * DiracDelta(f) + X(f)'),
+                         "a + x(t)")
+        self.assertEqual(expr('1 / 3 + exp(-j * 2 * pi * f)').IFT(),
+                         DiracDelta(t) / 3 + DiracDelta(t - 1), "IFT")
+
     def test_fourier2(self):
 
         # 1
@@ -101,7 +115,9 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(trap(t, 1).FT(), sinc(f)**2)
         self.assertEqual(trap(t, 0).FT(), sinc(f))
-        self.assertEqual(trap(t, 0.5).FT(), 0.5 * sinc(0.5 * f) * sinc(f))
+        self.assertEqual(trap(t, 0.5).FT(), sinc(0.5 * f) * sinc(f))
+        # The value at f = 0 is the area.
+        self.assertEqual(trap(t, 0.5).FT().subs(f, 0), 1)
 
         # Time shift
         # rect(t - 2)
@@ -165,3 +181,40 @@ class LcapyTester(unittest.TestCase):
         X = expr('X(f)')
         self.assertEqual(conjugate(X)(t), conjugate(expr('x(-t)')),
                          "conjugate(X(f))")
+
+    def test_inverse_fourier_pole_side(self):
+
+        # The sign of the pole gives the side where the signal is non-zero.
+        self.assertEqual((1 / (1 + j * 2 * pi * f))(t), exp(-t) * u(t))
+        self.assertEqual((1 / (1 - j * 2 * pi * f))(t), exp(t) * u(-t))
+        self.assertEqual((1 / (-1 + j * 2 * pi * f))(t), -exp(t) * u(-t))
+        self.assertEqual((1 / (-1 - j * 2 * pi * f))(t), -exp(-t) * u(t))
+
+        for X in (1 / (1 - j * 2 * pi * f), 1 / (f + 2 * j), 1 / (f - 2 * j)):
+            self.assertEqual(X(t)(f), X, 'Round trip')
+
+    def test_fourier_rational_function(self):
+
+        # Poles on both sides of the real axis.
+        X = expr('1 / (t**2 + 1)')(f)
+        self.assertEqual(X, pi * exp(2 * pi * f) * u(-f) +
+                         pi * exp(-2 * pi * f) * u(f), "1 / (t**2 + 1)")
+        self.assertEqual(X.subs(f, -1), pi * exp(-2 * pi),
+                         "1 / (t**2 + 1) at f = -1")
+        self.assertEqual(X(t), expr('1 / (t**2 + 1)'), "Round trip")
+
+        # Pole on the real axis.
+        self.assertEqual(expr('1 / (t - 1)')(f),
+                         -j * pi * sign(f) * exp(-j * 2 * pi * f),
+                         "1 / (t - 1)")
+
+        # Repeated pole.
+        self.assertEqual((1 / (1 + j * 2 * pi * f)**2)(t),
+                         t * exp(-t) * u(t), "1 / (1 + j * 2 * pi * f)**2")
+
+    def test_inverse_fourier_highpass(self):
+
+        # The impulse response of a stable, causal filter is zero for t < 0.
+        H = expr('j * 2 * pi * f * R * C / (1 + j * 2 * pi * f * R * C)')
+        h = expr('delta(t) - exp(-t / (R * C)) * u(t) / (R * C)')
+        self.assertEqual(H(t), h, "high-pass filter")

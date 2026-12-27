@@ -848,9 +848,16 @@ class DFTTransformer(BilateralForwardTransformer):
             bb = ref[1].coeff(n, 1)
             cc = ref[1].coeff(n, 0)
             result = self.termXq(expr, n, k, q, lower, upper)
-            result.subs(q, q * lam**bb)
-            # No special cases remain
-            result.rm_cases()
+            base = lam**bb
+            result.subs(q, q * base)
+            # The geometric sum is singular at q * base = 1.  This occurs
+            # for a DFT bin if base is an N-th root of unity.
+            k0 = sym.arg(base) * self.N / 2 / pi
+            if (result.has_special and base.is_number and
+                    sym.simplify(abs(base)) == 1 and k0.is_integer):
+                result.shift_k(k0)
+            else:
+                result.rm_cases()
             result.multiply(const * lam**cc)
             return result
 
