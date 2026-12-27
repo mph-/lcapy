@@ -610,6 +610,75 @@ class StateSpaceBase(object):
         elim_states = hsv.numpy.squeeze() < threshold
         return self.reduce(elim_states, method)
 
+    def remove_outputs(self, elim_outputs):
+        """Return new state-space object with specified outputs removed.
+
+        `elim_outputs` can be a sequence of boolean flags (with length
+        equal to `self.Ny`), integer output indices, or output names or
+        expressions matching `self.y`."""
+
+        from numpy import bool_, integer
+
+        if isinstance(elim_outputs, (str, bytes)):
+            raise TypeError(
+                'elim_outputs must be a sequence of output names, indices, or booleans')
+
+        elim_outputs = list(elim_outputs)
+        melim = set()
+
+        if elim_outputs and all(isinstance(item, (bool, bool_))
+                                for item in elim_outputs):
+            if len(elim_outputs) != self.Ny:
+                raise ValueError(
+                    'Expected %d boolean flags, got %d' % (self.Ny, len(elim_outputs)))
+            for i, flag in enumerate(elim_outputs):
+                if flag:
+                    melim.add(i)
+            y = self._y
+        else:
+            y = self._y
+            y_names = None
+            for item in elim_outputs:
+                if isinstance(item, (bool, bool_)):
+                    raise ValueError(
+                        'Cannot mix boolean flags with output indices or names')
+                elif isinstance(item, (int, integer)):
+                    idx = int(item)
+                    if idx < 0:
+                        idx += self.Ny
+                    if idx < 0 or idx >= self.Ny:
+                        raise IndexError('Output index %d out of range' % item)
+                    melim.add(idx)
+                else:
+                    if y_names is None:
+                        y = self.y
+                        y_names = [str(y[i]) for i in range(self.Ny)]
+                    matches = []
+                    if isinstance(item, str):
+                        matches = [i for i, name in enumerate(y_names)
+                                   if name == item]
+                    if not matches:
+                        try:
+                            target = expr(item)
+                        except Exception:
+                            raise ValueError('Unknown output %r' % (item, ))
+                        matches = [i for i in range(self.Ny)
+                                   if y[i] == target]
+                    if not matches:
+                        raise ValueError('Unknown output %r' % (item, ))
+                    melim.update(matches)
+
+        # SymPy fancy indexing requires lists not ndarrays.
+        mkeep = [i for i in range(self.Ny) if i not in melim]
+
+        C = self.C[mkeep, :]
+        D = self.D[mkeep, :]
+        if y is not None:
+            y = y[mkeep, :]
+
+        return self.__class__(self.A, self.B, C, D,
+                              self._u, y, self._x, self._x0)
+
     def subs(self, *args, **kwargs):
         """Return new state space object after substituting variables in A, B,
         C, D matrices and in u and x0 vectors, see sympy.subs for usage.
