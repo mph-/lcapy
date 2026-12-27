@@ -1858,6 +1858,10 @@ Large schematics can be composed by including smaller schematics using the `.inc
    .include part1.sch
    .include part2.sch
 
+The `.sch` extension may be omitted.  Relative paths are tried in the current
+working directory first and then in the directory of the loaded netlist,
+including when the extension is omitted.
+
 Each of the smaller schematics can be included into their own namespace to avoid conflicts, for example::
 
    .include LC1.sch as s1
