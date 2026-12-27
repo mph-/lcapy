@@ -180,3 +180,77 @@ class LcapyTester(unittest.TestCase):
             # This matrix has no modal matrix.
             ss = cls(((1, 1), (0, 1)), ((0, ), (1, )), ((1, 0), ), ((0, ), ))
             self.assertEqual(ss.Lambda.sympy, eye(2), "Lambda")
+
+    def test_remove_outputs(self):
+        """Check remove_outputs with names, expressions, indices, and masks"""
+
+        cct = Circuit("""
+        V1 1 0
+        R1 1 2
+        C1 2 0""")
+        ss = cct.ss
+
+        # Original outputs are v_1(t), v_2(t), i_V1(t), i_R1(t), i_C1(t).
+        ss_names = ss.remove_outputs(['v_1(t)', 'i_V1(t)', 'i_C1(t)'])
+        self.assertEqual(ss_names.Ny, 2, "Ny after removing by name")
+        self.assertEqual(ss_names.A, ss.A, "A preserved")
+        self.assertEqual(ss_names.B, ss.B, "B preserved")
+        self.assertEqual(ss_names.C, ss.C[[1, 3], :], "C sliced")
+        self.assertEqual(ss_names.D, ss.D[[1, 3], :], "D sliced")
+        self.assertEqual2(expr(ss_names.y[0]), expr('v_2(t)'), "y[0]")
+        self.assertEqual2(expr(ss_names.y[1]), expr('i_R1(t)'), "y[1]")
+        # Confirm y remains a TimeDomainMatrix supporting Laplace transforms.
+        self.assertEqual(ss_names.Y.shape, (2, 1), "Y shape")
+        # Confirm original StateSpace is unchanged.
+        self.assertEqual(ss.Ny, 5, "original Ny unchanged")
+
+        ss_exprs = ss.remove_outputs([expr('v_1(t)'), expr('i_V1(t)'), expr('i_C1(t)')])
+        self.assertEqual(ss_exprs.C, ss_names.C, "C matches for expr input")
+        self.assertEqual(ss_exprs.D, ss_names.D, "D matches for expr input")
+        self.assertEqual(ss_exprs.y, ss_names.y, "y matches for expr input")
+
+        ss_idx = ss.remove_outputs([0, 2, -1])
+        self.assertEqual(ss_idx.C, ss_names.C, "C matches for index input")
+        self.assertEqual(ss_idx.D, ss_names.D, "D matches for index input")
+        self.assertEqual(ss_idx.y, ss_names.y, "y matches for index input")
+
+        mask = np.array([True, False, True, False, True])
+        ss_mask = ss.remove_outputs(mask)
+        self.assertEqual(ss_mask.C, ss_names.C, "C matches for bool mask")
+        self.assertEqual(ss_mask.D, ss_names.D, "D matches for bool mask")
+        self.assertEqual(ss_mask.y, ss_names.y, "y matches for bool mask")
+
+        ss_empty = ss.remove_outputs([])
+        self.assertEqual(ss_empty.Ny, 5, "empty removal keeps all outputs")
+        self.assertEqual(ss_empty.y, ss.y, "empty removal keeps y")
+
+        ss_none = ss.remove_outputs([True] * ss.Ny)
+        self.assertEqual(ss_none.Ny, 0, "all outputs removed")
+        self.assertEqual(ss_none.C.shape, (0, ss.Nx), "empty C shape")
+        self.assertEqual(ss_none.D.shape, (0, ss.Nu), "empty D shape")
+        self.assertEqual(ss_none.y.shape, (0, 1), "empty y shape")
+
+        # Also works when _y is None and for DTStateSpace.
+        dtss = DTStateSpace([[0, 1], [1, 1]], [[1], [1]],
+                            [[1, 2], [3, 4], [5, 6]], [[1], [2], [3]])
+        dtss_idx = dtss.remove_outputs([0, 2])
+        self.assertIsInstance(dtss_idx, DTStateSpace, "preserves subclass")
+        self.assertIsNone(dtss_idx._y, "keeps _y None for index removal")
+        self.assertEqual(dtss_idx.C, dtss.C[[1], :], "DT C sliced")
+        self.assertEqual(dtss_idx.D, dtss.D[[1], :], "DT D sliced")
+        dtss_named = dtss.remove_outputs(['y_0(n)', 'y_2(n)'])
+        self.assertEqual2(expr(dtss_named.y[0]), expr('y_1(n)'), "DT named y[0]")
+        self.assertEqual(dtss_named.Y.shape, (1, 1), "DT Y shape")
+
+        with self.assertRaises(TypeError):
+            ss.remove_outputs('v_1(t)')
+        with self.assertRaises(ValueError):
+            ss.remove_outputs(['no_such_output(t)'])
+        with self.assertRaises(ValueError):
+            ss.remove_outputs([True, False])
+        with self.assertRaises(ValueError):
+            ss.remove_outputs([True, 1])
+        with self.assertRaises(IndexError):
+            ss.remove_outputs([99])
+        with self.assertRaises(IndexError):
+            ss.remove_outputs([-99])
