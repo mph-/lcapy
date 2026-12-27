@@ -165,6 +165,13 @@ class NetfileMixin(object):
             except:
                 pass
 
+        # Also try the default extension relative to the netlist directory.
+        if netfile is None and self.dirname is not None:
+            try:
+                netfile = open(join(self.dirname, pathname + '.sch'), 'r')
+            except (OSError, ValueError):
+                pass
+
         if netfile is None:
             raise FileNotFoundError('Could not open ' + pathname)
 
