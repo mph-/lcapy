@@ -55,15 +55,16 @@ Similarly, the current through each component can be found using::
 
 The units can be printed once this feature is enabled, for example::
 
+    >>> from lcapy import state
     >>> state.show_units=True
     >>> state.abbreviate_units=True
     >>> a.R1.i
-    1.A
+    1⋅A
     >>> a.R1.v
-    2.V
+    2⋅V
     >>> state.abbreviate_units=False
     >>> a.R1.v
-    2.volt
+    2⋅volt
 
 
 AC voltage divider steady state response
@@ -72,7 +73,7 @@ AC voltage divider steady state response
 An AC source can be created using the `ac` keyword when defining a
 voltage source.  This has a default angular frequency :math:`\omega_0`.
 
-    >>> from lcapy import Circuit
+    >>> from lcapy import Circuit, omega0
     >>> a = Circuit("""
     ... V 1 0 ac 6; down=1.5
     ... R 1 2 2; right=1.5

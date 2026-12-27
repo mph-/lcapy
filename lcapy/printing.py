@@ -14,6 +14,7 @@ from sympy.printing.str import StrPrinter
 from sympy.printing.latex import LatexPrinter
 from sympy.printing.pretty.pretty import PrettyPrinter
 from sympy.printing.printer import print_function
+from sympy.physics.units import Quantity
 import sympy as sym
 
 __all__ = ('pretty', 'pprint', 'latex', 'print_str')
@@ -164,9 +165,23 @@ class LcapyLatexPrinter(LatexPrinter):
         except:
             pass
 
+        if isinstance(expr, Quantity):
+            return self._print_Quantity(expr, exp=exp)
+
         if exp is None:
             return super(LcapyLatexPrinter, self)._print(expr)
         return super(LcapyLatexPrinter, self)._print(expr, exp=exp)
+
+    def _print_Quantity(self, expr, exp=None):
+
+        if state.abbreviate_units:
+            tex = expr._latex(self)
+        else:
+            tex = r'\text{%s}' % str(expr.name).replace('_', r'\_')
+
+        if exp is not None:
+            tex = r'{%s}^{%s}' % (tex, exp)
+        return tex
 
     def _print_Equation(self, eq):
 
