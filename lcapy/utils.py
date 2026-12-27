@@ -351,6 +351,10 @@ def similarity_shift(expr, var):
 
     # expr2 = expr.subs((var + shift) / scale, var).simplify()
 
+    # Give up if var is also outside of the functions, say t * u(t - 1).
+    if expr2.subs(var, var * scale + shift) != expr:
+        return expr, 1, 0
+
     return expr2, scale, shift
 
 

@@ -29,6 +29,7 @@ from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
 from .utils import scale_shift, twiddle
+from .simplify import simplify_dirac_delta
 from .extrafunctions import rect, sincn, sincu, trap, tri, comb
 
 __all__ = ('FT', )
@@ -171,6 +172,28 @@ class FourierTransformer(BilateralForwardTransformer):
 
         return result
 
+    def power(self, expr, t, f):
+        """Handle t**n * x(t) for a positive integer n.  This is the nth
+        derivative of X(f) scaled by (j / (2 * pi))**n."""
+
+        x, power = expr.as_independent(t)
+        n = 0
+        for factor in Mul.make_args(power):
+            base, exponent = factor.as_base_exp()
+            if base == t and exponent.is_Integer and exponent > 0:
+                n += exponent
+            else:
+                x *= factor
+        if n == 0:
+            return None
+
+        # Note, f is negated for an inverse transform.
+        scale = -I / (2 * pi) if self.is_inverse else I / (2 * pi)
+        # Use X(0) * DiracDelta(f) for X(f) * DiracDelta(f), otherwise
+        # there are more terms after differentiation.
+        X = simplify_dirac_delta(self.term(x, t, f).expand(), f)
+        return scale**n * diff(X, f, n)
+
     def function(self, expr, t, f):
 
         # Note, f is not negated for an inverse transform if the
@@ -291,14 +314,6 @@ class FourierTransformer(BilateralForwardTransformer):
         elif False and expr == exp(t):
             # SymPy does not like Dirac Delta of a complex argument.
             return DiracDelta(sf + I / (2 * pi))
-        elif expr == Heaviside(t) * t:
-            return -1 / (2 * pi * f)**2 + I * DiracDelta(f, 1) / (4 * pi)
-        # t * u(t - tau)
-        elif (expr.is_Mul and len(expr.args) == 2 and
-              expr.args[0] == t and expr.args[1].is_Function and
-              expr.args[1].func == Heaviside and expr.args[1].args[0] == t):
-            e = exp(I * 2 * pi * sf)
-            return I * DiracDelta(f, 1) / (4 * pi) * e - 1 / (4 * pi**2 * f**2) * e
         # exp(c1 * t + c0) * u(t) or exp(c1 * t + c0) * u(-t)
         elif (expr.is_Mul and len(expr.args) == 2 and
               expr.args[1].is_Function and expr.args[1].func == exp and
@@ -447,6 +462,9 @@ class FourierTransformer(BilateralForwardTransformer):
             const2, other = factor_const(other, t)
             result = self.single(other, t, f, use_sympy=False)
             const *= const2
+
+        if result is None:
+            result = self.power(other, t, f)
 
         if result is None and num > 1:
             # Look for a product of functions and convert to convolution
