@@ -1060,16 +1060,16 @@ class DFTTransformer(BilateralForwardTransformer):
                 Denom = sym.denom(div_expr)
 
                 # Polynomial division  d0+d1*q+..+dN*q**N + rem/N
-                pol, rem = sym.div(Num, Denom)
+                pol, rem = sym.div(Num, Denom, qq)
                 poly_coeff = sym.Poly(pol, qq).all_coeffs()[-1::-1]
 
                 # First part c0+c1*q+....
                 result_0 = 0
                 # Polynom
                 for i, xx in enumerate(poly_coeff):
-                    # as n!=n0 this n has to be excluded
-                    if i != n0:
-                        result_0 += xx * UnitImpulse(kn - i) * self.N
+                    # as n!=n0 the term of the sum for n0 has to be excluded
+                    result_0 += xx * (UnitImpulse(kn - i) * self.N -
+                                      sym.exp(sg * j * 2 * pi * n0 * (i - kn) / self.N))
 
                 # Denominator is linear D=1-a*qq
                 if Denom.as_poly(qq).is_linear:
@@ -1082,7 +1082,7 @@ class DFTTransformer(BilateralForwardTransformer):
                               match[0] - expr.subs(n, n0))
                         return None
                     # Result
-                    result = ((self.N - 1) / 2 - kn) * \
+                    result = rem * ((self.N - 1) / 2 - kn) * \
                         sym.exp(-sg * j * 2 * pi * k * n0 / self.N) / c0
                     return const * (result_0 + result)
 

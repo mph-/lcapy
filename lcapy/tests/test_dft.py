@@ -104,3 +104,31 @@ class LcapyTester(unittest.TestCase):
         x = kexpr('k * exp(-j * 2 * pi * k / 8)').IDFT(N=N, evaluate=True)
         expected = np.fft.ifft(n * np.exp(-2j * np.pi * n / N))
         np.testing.assert_allclose(x.evaluate(n), expected, atol=1e-9)
+
+    def test_IDFT_excluded_bin(self):
+
+        # The bin where the denominator is zero has its own value.
+        N = 8
+        n = np.arange(N, dtype=float)
+        step = n >= 2
+        q = np.exp(2j * np.pi * n / N)
+
+        for string, x in (('n * u(n - 2)', n * step),
+                          ('n**2 * u(n - 2)', n**2 * step),
+                          ('n * exp(j * 2 * pi * n / 8) * u(n - 2)',
+                           n * q * step)):
+            y = nexpr(string).DFT(N=N).IDFT(N=N)
+            np.testing.assert_allclose(y.evaluate(n), x, atol=1e-9,
+                                       err_msg=string)
+
+        X = kexpr('(3 + exp(-j * 2 * pi * k / 8))'
+                  ' / (1 - exp(-j * 2 * pi * k / 8)) * (1 - delta(k))')
+        expected = np.zeros(N, dtype=complex)
+        expected[1:] = (3 + q[1:].conj()) / (1 - q[1:].conj())
+        np.testing.assert_allclose(X.IDFT(N=N).evaluate(n),
+                                   np.fft.ifft(expected), atol=1e-9)
+
+        x = nexpr('(3 + exp(j * 2 * pi * n / 8))'
+                  ' / (1 - exp(j * 2 * pi * n / 8)) * (1 - delta(n))')
+        np.testing.assert_allclose(x.DFT(N=N).evaluate(n),
+                                   np.fft.fft(expected.conj()), atol=1e-9)
