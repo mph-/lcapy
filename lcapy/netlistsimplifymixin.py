@@ -380,6 +380,13 @@ class NetlistSimplifyMixin:
         if ignore is not None:
             skip = skip.union(set(ignore))
 
+        # Keep the components that other components refer to by name.
+        for elt in self._elements.values():
+            if elt.is_current_controlled:
+                skip.add(elt.args[0])
+            elif elt.is_mutual_coupling:
+                skip.update((elt.Lname1, elt.Lname2))
+
         # Perhaps use num cpts?
         if passes == 0:
             passes = 100
