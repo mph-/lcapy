@@ -38,3 +38,46 @@ class SchemGraphPlacer(SchemPlacerBase):
 
         self.xgraph = Graph('horizontal', nodes, debug)
         self.ygraph = Graph('vertical', nodes, debug)
+
+    def _xplace(self, elt):
+
+        if elt.type == 'K' and elt.swapped:
+            n1, n2, n3, n4 = elt.nodes
+            cnodes = self.xgraph.cnodes
+            if cnodes[n1.name] != cnodes[n3.name]:
+                # The other components dictate the distance between the
+                # inductors.
+                return
+        super(SchemGraphPlacer, self)._xplace(elt)
+
+    def _check_couplings(self):
+        """Determine which node positions the mutual couplings constrain.
+
+        The inductors of a mutual coupling are drawn side by side, like a
+        transformer, with the first inductor on the left.  If the other
+        components put it on the right, the mutual coupling must not
+        constrain the distance between the inductors.  If the inductors
+        cannot be side by side, for example, if they are in series, the
+        mutual coupling must not constrain any node position."""
+
+        couplings = [elt for elt in self.elements.values()
+                     if elt.type == 'K' and not elt.ignore and not elt.free]
+
+        for elt in couplings:
+            elt.place = False
+
+        for elt in couplings:
+            elt.place = True
+            for swapped in (False, True):
+                elt.swapped = swapped
+                placer = SchemGraphPlacer(self.elements, self.nodes)
+                SchemPlacerBase._make_graphs(placer)
+                if not (placer.xgraph.has_loop() or placer.ygraph.has_loop()):
+                    break
+            else:
+                elt.place = False
+
+    def _make_graphs(self):
+
+        self._check_couplings()
+        super(SchemGraphPlacer, self)._make_graphs()

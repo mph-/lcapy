@@ -477,6 +477,10 @@ class TFp1s1(TF):
 class K(TF1):
     """Mutual coupling"""
 
+    # This is set by the placer if the other components put L1 on the
+    # right of L2.
+    swapped = False
+
     def __init__(self, sch, namespace, name, cpt_type, cpt_id, string,
                  opts_string, node_names, keyword, *args):
 
@@ -506,3 +510,25 @@ class K(TF1):
         # L1 is on the left; L2 is on the right
         nodes = [self.sch.nodes[n] for n in L2.explicit_node_names + L1.explicit_node_names]
         return nodes
+
+    def draw(self, **kwargs):
+
+        if self.place:
+            return super(K, self).draw(**kwargs)
+
+        # The inductors cannot be side by side so draw a curved arrow
+        # between them.
+
+        if not self.check():
+            return ''
+
+        n1, n2, n3, n4 = self.nodes
+        start = self.midpoint(n3, n4)
+        end = self.midpoint(n1, n2)
+
+        if str(start) == str(end):
+            # TikZ cannot draw a curve if the inductors overlap.
+            return ''
+
+        return r'  \draw[<->, shorten <=0.3cm, shorten >=0.3cm] (%s) to[bend left] node[midway, auto] (%s) {%s} (%s);''\n' % (
+            start, self.s, self.label(**kwargs), end)

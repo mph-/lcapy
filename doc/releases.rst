@@ -11,6 +11,8 @@ V1.28dev
 
 - Fixes simplification of series voltage sources and parallel current sources
 
+- Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
+
 
 V1.27
 =====
