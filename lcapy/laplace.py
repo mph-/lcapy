@@ -335,14 +335,17 @@ class LaplaceTransformer(UnilateralForwardTransformer):
 
     def term(self, expr, t, s, **kwargs):
 
-        # Unilateral LT ignores expr for t < 0 so remove Piecewise.
-        if expr.is_Piecewise and expr.args[0].args[1].has(t >= 0):
-            expr = expr.args[0].args[0]
-
         if expr.has(sym.sinh, sym.cosh, sym.tanh):
             expr = expr.rewrite(sym.exp)
 
         const, expr = factor_const(expr, t)
+
+        # Unilateral LT ignores expr for t < 0 so remove Piecewise.
+        if expr.is_Piecewise:
+            signal = self.remove_piecewise(expr, t)
+            if signal == expr:
+                self.error('Cannot handle conditions')
+            return const * self.term(signal, t, s, **kwargs)
 
         terms = expr.expand(deep=False).as_ordered_terms()
         if len(terms) > 1:
