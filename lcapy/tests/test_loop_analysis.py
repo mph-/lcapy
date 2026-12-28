@@ -164,6 +164,26 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(self.branch_current(la, 'R1'), current(5), 'R1.I')
         self.assertEqual(self.branch_current(la, 'R2'), current(2), 'R2.I')
 
+    def test_loop_shorted(self):
+        """Each shorted component has its own loop."""
+
+        a = Circuit("""
+        V1 1 0 10
+        R1 1 2 5
+        R2 2 0 1
+        R3 2 0 2
+        R4 0 2 3
+        W 2 0""")
+
+        la = a.loop_analysis()
+
+        self.assertEqual(la.num_loops, 4, 'num loops')
+        self.assertEqual(self.branch_current(la, 'R1'), current(2), 'R1.I')
+        for name in ('R2', 'R3', 'R4'):
+            self.assertEqual(len(la.loops_with_cpt_name(name)), 1, name)
+            self.assertEqual(self.branch_current(la, name), current(0),
+                             name + '.I')
+
     def test_loop_signs(self):
         """An equation should not be replaced by False if all its terms have
         the same sign."""

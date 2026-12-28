@@ -218,6 +218,14 @@ class CircuitGraph(object):
 
         loops = nx.cycle_basis(self.UG)
 
+        # A shorted component with a dummy node has edges in both
+        # directions.  These are merged in the undirected graph so add
+        # the loop here.  Note, the graph returned by tree() is undirected.
+        if self.G.is_directed():
+            for node1, node2 in self.G.edges():
+                if node2.startswith('*') and self.G.has_edge(node2, node1):
+                    loops.append([node1, node2])
+
         # Sort list of loops with longest loops first.
         loops = list(reversed(sorted(loops, key=len)))
 
@@ -309,7 +317,7 @@ class CircuitGraph(object):
         for loop in loops:
             foo = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 if cpt is not None:
                     # There are no components for split nodes
                     foo.append(cpt)
@@ -351,7 +359,7 @@ class CircuitGraph(object):
         for loop in self.basis_loops():
             cpts = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 cpts.append(cpt)
             # This is None for a dummy wire.
             cpts.append(self.component(loop[-1], loop[0]))
@@ -432,13 +440,14 @@ class CircuitGraph(object):
         node1 = self._check_node(node1)
         node2 = self._check_node(node2)
 
-        UG = self.UG
-
-        try:
-            name = UG.get_edge_data(node1, node2)['name']
-        except TypeError:
+        # Prefer the specified direction since a shorted component with a
+        # dummy node has edges in both directions.
+        edge = (self.G.get_edge_data(node1, node2) or
+                self.G.get_edge_data(node2, node1))
+        if edge is None:
             return None
 
+        name = edge['name']
         if name.startswith('W'):
             return None
         return self.cct.elements[name]
