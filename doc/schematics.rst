@@ -792,6 +792,8 @@ Other configurations can be achieved by inverting or mirroring.
 .. image:: examples/schematics/TF4wi.png
    :width: 10cm
 
+A pair of inductors that is coupled with a `K` component is drawn side by side, like a transformer.  If this is not possible, for example, if the inductors are in series, a curved arrow is drawn between them.
+
 
 Transistors
 -----------
