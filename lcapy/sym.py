@@ -80,6 +80,8 @@ global_dict.update({
     'us': UnitStep,
     'ramp': ramp,
     'rampstep': rampstep,
+    'True': sym.true,
+    'False': sym.false,
 })
 
 for _symbol in excludes:

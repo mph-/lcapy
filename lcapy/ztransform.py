@@ -262,15 +262,13 @@ class ZTransformer(UnilateralForwardTransformer):
     def term(self, expr, n, z):
         from .sym import dt
 
-        # Unilateral ZT ignores expr for n < 0 so remove Piecewise.
-        if expr.is_Piecewise:
-            if (expr.args[0].args[1].func is sym.GreaterThan and
-                    expr.args[0].args[1].args[1] == 0):
-                const, e = factor_const(expr.args[0].args[1].args[0], n)
-                if e is n:
-                    expr = expr.args[0].args[0]
-
         const, expr = factor_const(expr, n)
+
+        # Unilateral ZT ignores expr for n < 0 so remove Piecewise.
+        signal = self.remove_piecewise(expr, n)
+        if signal != expr or expr.is_Add:
+            return const * sum(self.term(term, n, z)
+                               for term in signal.as_ordered_terms())
 
         expr = expr.replace(UnitStep(n * dt), 1)
 

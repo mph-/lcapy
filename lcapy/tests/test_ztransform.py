@@ -286,3 +286,43 @@ class LcapyZTransforms(unittest.TestCase):
         expected = dt * (1 - exp(-dt) / z)**2 / (1 - exp(-2 * dt) / z)**3
 
         self.assertEqual(H.discretize('matched-Z'), expected, "matched-Z")
+
+    def test_discretize_impulse_invariance(self):
+
+        def sampled(pole):
+            return 1 / (1 - exp(-pole * dt) / z)
+
+        H = transfer(7 / ((s + 2) * (s + 3)))
+        self.assertEqual(H.discretize('impulse-invariance'),
+                         7 * dt * (sampled(2) - sampled(3)), "ratio")
+
+        V = voltage((exp(-2 * t) + exp(-3 * t)) * u(t))(s)
+        self.assertEqual(V.discretize(), sampled(2) + sampled(3), "signal")
+
+        V = voltage(exp(-t) * cos(3 * t) * u(t))(s)
+        a = exp(-dt) / z
+        expected = (1 - a * cos(3 * dt)) / (1 - 2 * a * cos(3 * dt) + a**2)
+        self.assertEqual(V.discretize(), expected, "damped cosine")
+
+    def test_ztransform_conditions(self):
+
+        for signal, expected in (
+                ('Piecewise((1, (n >= 0) & (n < 3)), (0, True))',
+                 1 + 1 / z + 1 / z**2),
+                ('Piecewise((n, (n > 1) & (n <= 3)), (0, True))',
+                 2 / z**2 + 3 / z**3),
+                ('Piecewise((0, (n > 0) & (n < 3)), (1, True))',
+                 1 + 1 / (z**2 * (z - 1))),
+                ('Piecewise((0, n < 2), (1, True))', 1 / (z * (z - 1))),
+                ('Piecewise((1, n <= 1), (2, n >= 2))',
+                 1 + 1 / z + 2 / (z * (z - 1))),
+                ('3 * Piecewise((1, n < 2), (0, True)) + 1',
+                 3 + 3 / z + z / (z - 1)),
+                ('n * Piecewise((1, (n >= 0) & (n < 4)), (0, True))',
+                 1 / z + 2 / z**2 + 3 / z**3)):
+            self.assertEqual(expr(signal).ZT(), expected, signal)
+
+        # Conditions on other symbols are kept.
+        X = expr('Piecewise((1, n < N), (0, True))').ZT()
+        self.assertEqual(str(X), 'Sum(Piecewise((z**(-m), N > m), (0, True)), '
+                         '(m, 0, oo))', 'symbolic condition')
