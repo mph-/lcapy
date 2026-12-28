@@ -8,7 +8,7 @@ Copyright 2019--2026 Michael Hayes, UCECE
 
 # TODO, handle current sources and dependent sources.
 
-from .circuitgraph import CircuitGraph
+from .circuitgraph import CircuitGraph, TwoPortBranch
 from .expr import expr, equation, ExprTuple
 from .systemequations import SystemEquations
 import sympy as sym
@@ -17,7 +17,8 @@ import sympy as sym
 class LoopAnalysis(object):
     """This performs for loop analysis.  Currently, it uses mesh
     analysis and so is only applicable to circuits with a planar
-    topology and without twoport components.
+    topology.  The only twoport component that is supported is the ideal
+    transformer with two windings.
 
     Note, the loops are found using Networkx and since this uses
     unordered Python sets, different invocations can find different
@@ -53,13 +54,12 @@ class LoopAnalysis(object):
 
     """
 
-    # twoport components could be handled by splitting into
-    # input and output oneports.  In the case of an ideal transformer,
-    # an unknown voltage across the primary could be added to the mesh
-    # equations.  The voltage across the secondary is the primary voltage
-    # multiplied by N2 / N1.  An auxiliary equation is required
-    # relating the mesh currents in the primary and secondary loops:
-    # ib = -N1 / N2 ia.
+    # twoport components are split into input and output oneports.  In
+    # the case of an ideal transformer, an unknown voltage across the
+    # primary is added to the mesh equations.  The voltage across the
+    # secondary is the primary voltage multiplied by Ns / Np.  An
+    # auxiliary equation relates the currents into the primary and
+    # secondary windings: ip = -Ns / Np is.
 
     @classmethod
     def from_circuit(cls, cct):
@@ -75,9 +75,11 @@ class LoopAnalysis(object):
         if cct.kind == 'super':
             self.kind = self.cct._analysis_kind()
 
+        self._primary_voltages = self._make_primary_voltages()
         self._equations = self._make_equations()
 
         self._unknowns = self.mesh_currents()
+        self._unknowns.extend(self._primary_voltages.values())
         self._y = matrix(self._unknowns)
 
     def loops(self):
@@ -146,6 +148,26 @@ class LoopAnalysis(object):
             [Iname('I_%d' % (m + 1), self.kind) for m in range(Nloops)])
         return mesh_currents
 
+    def _make_primary_voltages(self):
+        """Return dict of the names of the primary voltages, keyed by
+        transformer name, for the transformers in the loops."""
+
+        names = []
+        for loop in self.loops():
+            for cpt in loop.as_cpts():
+                if isinstance(cpt, TwoPortBranch):
+                    names.append(cpt.twoport.name)
+
+        voltages = {}
+        for name, elt in self.cg.cct.elements.items():
+            if name not in names:
+                continue
+            if not elt.is_transformer:
+                raise ValueError('Two-port component %s not handled yet' % elt)
+            # Included components have a namespace, for example, a.TF1.
+            voltages[name] = Vname('V_%sp' % name.replace('.', '_'), self.kind)
+        return voltages
+
     def _add_mesh_currents(self, edge, loop, loops, mesh_currents):
         """Sum the currents flowing through the specified edge for all
         loops."""
@@ -171,6 +193,19 @@ class LoopAnalysis(object):
 
         return net_current
 
+    def _branch_current(self, name, loops, mesh_currents):
+        """Return current out of the positive node of the named branch.  This
+        is zero if the branch is not in a loop."""
+
+        for loop in loops:
+            if loop.has_cpt_name(name):
+                edge = loop.edge_by_cpt_name(name)
+                current = self._add_mesh_currents(edge, loop, loops,
+                                                  mesh_currents)
+                return -current if edge.is_flipped else current
+
+        return Itype(self.kind)(0)
+
     def _process_loop(self, loop, mesh_current, loops, mesh_currents):
         """Generate mesh equation for specified loop."""
 
@@ -182,12 +217,17 @@ class LoopAnalysis(object):
             if cpt is None:
                 continue
 
-            if cpt.is_current_source:
+            if isinstance(cpt, TwoPortBranch):
+                v = self._primary_voltages[cpt.twoport.name]
+                if cpt.is_output:
+                    v = v * cpt.twoport.cpt.alpha
+                if edge.is_flipped:
+                    v = -v
+            elif cpt.is_current_source:
                 raise ValueError('TODO: handle current source in loop')
             elif cpt.is_dependent_source:
                 raise ValueError('Dependent sources not handled yet')
-
-            if cpt.is_voltage_source:
+            elif cpt.is_voltage_source:
                 v = cpt.cpt.voltage_equation(mesh_current, self.kind)
                 if edge.is_flipped:
                     v = -v
@@ -219,6 +259,15 @@ class LoopAnalysis(object):
                                         loops, mesh_currents)
             equations[mesh_currents[m]] = (result, expr(0))
 
+        # For each transformer, relate the currents through the windings.
+        for name, voltage in self._primary_voltages.items():
+
+            alpha = self.cg.cct.elements[name].cpt.alpha
+            result = self._branch_current(name + '_in_', loops, mesh_currents)
+            result += self._branch_current(name + '_out_', loops,
+                                           mesh_currents) * alpha
+            equations[voltage] = (result, expr(0))
+
         return equations
 
     def mesh_equations_list(self):
@@ -231,7 +280,11 @@ class LoopAnalysis(object):
         return result
 
     def mesh_equations(self):
-        """Return mesh equations as a dict keyed by the mesh current."""
+        """Return mesh equations as a dict keyed by the mesh current.
+
+        There is an additional equation for each transformer that relates
+        the currents through its windings.  This is keyed by the voltage
+        across the primary winding."""
 
         result = ExprDict()
 
@@ -327,5 +380,5 @@ class LoopAnalysis(object):
 
 from .expr import ExprList, ExprDict, expr  # nopep8
 from .current import Iname, Itype  # nopep8
-from .voltage import Vtype  # nopep8
+from .voltage import Vname, Vtype  # nopep8
 from .matrix import matrix  # nopep8

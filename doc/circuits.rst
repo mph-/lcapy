@@ -323,8 +323,29 @@ The mesh currents can be found with the `solve_laplace()` method.
 This solves the circuit using Laplace transform methods and returns a
 dictionary of results.
 
-The mesh analysis implementation does not support twoport components,
-such as transformers and gyrators.
+Ideal transformers with two windings are supported.  The voltage across
+the primary winding of each transformer is an additional unknown and
+there is an additional equation that relates the currents through the
+windings.  For example,
+
+   >>> cct = Circuit("""
+   ...V1 1 0 {v1(t)}
+   ...R1 1 2
+   ...TF1 3 0 2 0 a
+   ...R2 3 0""")
+   >>> l = cct.laplace().mesh_analysis()
+   >>> l.matrix_equations(form='A y = b')
+   ⎡-R₁   0   1⎤ ⎡  I₁(s)  ⎤   ⎡V₁(s)⎤
+   ⎢           ⎥ ⎢         ⎥   ⎢     ⎥
+   ⎢ 0   -R₂  a⎥⋅⎢  I₂(s)  ⎥ = ⎢  0  ⎥
+   ⎢           ⎥ ⎢         ⎥   ⎢     ⎥
+   ⎣ 1    a   0⎦ ⎣V_TF1p(s)⎦   ⎣  0  ⎦
+
+Here `V_TF1p(s)` is the voltage across the primary winding of `TF1` and
+the last row is the equation for the currents.
+
+The mesh analysis implementation does not support other twoport
+components, such as gyrators and transmission lines.
 
 
 .. _nodal-analysis:

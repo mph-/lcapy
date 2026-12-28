@@ -110,6 +110,25 @@ def add_cpt(G, name, node_name1, node_name2):
         G.add_edge(node_name1, node_name2, name=name)
 
 
+class TwoPortBranch(object):
+    """This represents the input or output branch of a two-port component.
+    `name` is the branch name, for example, TF1_in_ or TF1_out_."""
+
+    def __init__(self, twoport, name):
+
+        self.twoport = twoport
+        self.name = name
+        self.is_output = name.endswith('_out_')
+        if self.is_output:
+            self.nodes = twoport.nodes[0:2]
+        else:
+            self.nodes = twoport.nodes[2:4]
+
+    def __repr__(self):
+
+        return "%s('%s')" % (self.__class__.__name__, self.name)
+
+
 class CircuitGraph(object):
 
     @classmethod
@@ -435,6 +454,8 @@ class CircuitGraph(object):
         Note, the way the graph is constructed there is only
         a single component between nodes since dummy nodes are
         added if there are components in parallel.
+
+        A TwoPortBranch is returned for a branch of a two-port component.
         """
 
         node1 = self._check_node(node1)
@@ -450,6 +471,10 @@ class CircuitGraph(object):
         name = edge['name']
         if name.startswith('W'):
             return None
+        for suffix in ('_in_', '_out_'):
+            if name.endswith(suffix):
+                twoport = self.cct.elements[name[:-len(suffix)]]
+                return TwoPortBranch(twoport, name)
         return self.cct.elements[name]
 
     def loops_for_cpt(self, elt):
