@@ -1154,6 +1154,69 @@ R2 3 0 1""")
         self.assertEqual(len(c.remove_disconnected().elements),
                          2, 'disconnected')
 
+    def test_simplify_sources(self):
+        """Test that simplify takes the polarity and kind of sources into account"""
+
+        a = Circuit("""
+        V1 1 0 5
+        R1 1 2 1
+        V2 3 2 3
+        V3 3 4 2
+        R2 4 0 1""")
+        self.assertEqual(a.simplify(ignore=['R1']).R1.i, a.R1.i,
+                         'series V')
+
+        a = Circuit("""
+        I1 1 0 5
+        I2 0 1 3
+        I3 1 0 1
+        R1 1 0 2""")
+        b = a.simplify()
+        self.assertEqual(len(b.elements), 2, 'parallel I elements')
+        self.assertEqual(b[1].v, a[1].v, 'parallel I')
+
+        # Sources of different kinds cannot be combined.
+        a = Circuit("""
+        I1 1 0 dc 5
+        I2 1 0 step 3
+        I3 1 0 ac 2 0 3
+        I4 0 1 ac 4 0 3
+        I5 1 0 ac 4 0 5
+        R1 1 0 2""")
+        b = a.simplify()
+        self.assertEqual(len(b.elements), 5, 'different kinds of I elements')
+        self.assertEqual(b[1].v, a[1].v, 'different kinds of I')
+
+    def test_simplify_initial_conditions(self):
+        """Test that simplify keeps the initial currents and voltages"""
+
+        a = Circuit("""
+        R1 1 0 5
+        L1 1 2 1 2
+        L2 3 2 3 -2
+        W 3 0""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'series L')
+
+        a = Circuit("""
+        R1 1 0 5
+        L1 1 0 1 2
+        L2 0 1 3 1""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'parallel L')
+
+        a = Circuit("""
+        R1 1 0 5
+        C1 1 0 1 2
+        C2 0 1 3 -2""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'parallel C')
+
+        # C3 has no initial voltage.
+        a = Circuit("""
+        R1 1 0 5
+        C1 1 2 1 5
+        C2 3 2 3 1
+        C3 3 0 2""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'series C')
+
     def test_branches(self):
 
         a = Circuit("""
