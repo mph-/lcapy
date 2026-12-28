@@ -442,6 +442,21 @@ class FourierTransformer(BilateralForwardTransformer):
         one = S.One
         other = one
         exps = one
+
+        # Take out exp(I * k * t + c) before expanding, since expand()
+        # can move it into a denominator, for example,
+        # exp(-I * t) / (I * t + 1) -> 1 / (I * t * exp(I * t) + exp(I * t))
+        rest = one
+        for factor in Mul.make_args(expr):
+            if factor.func == exp:
+                c, arg = factor.args[0].expand().as_independent(t, as_Add=True)
+                if twiddle(exp(arg), t) is not None:
+                    exps *= exp(arg)
+                    rest *= exp(c)
+                    continue
+            rest *= factor
+        expr = rest
+
         factors = expr.expand().as_ordered_factors()
 
         num = 0

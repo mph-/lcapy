@@ -195,6 +195,16 @@ class LcapyTester(unittest.TestCase):
         for X in (1 / (1 - j * 2 * pi * f), 1 / (f + 2 * j), 1 / (f - 2 * j)):
             self.assertEqual(X(t)(f), X, 'Round trip')
 
+    def test_inverse_fourier_delay(self):
+        """Check inverse Fourier transforms of delays times rational functions"""
+
+        self.assertEqual(expr('exp(-j * 2 * pi * f) / (1 + j * 2 * pi * f)')(t),
+                         expr('exp(-(t - 1)) * u(t - 1)'))
+        self.assertEqual(expr('exp(-j * 2 * pi * f) / (1 + j * 2 * pi * f)**2')(t),
+                         expr('(t - 1) * exp(-(t - 1)) * u(t - 1)'))
+        self.assertEqual(expr('exp(1 - j * 2 * pi * f) / (1 - j * 2 * pi * f)')(t),
+                         expr('exp(t) * u(1 - t)'))
+
     def test_fourier_rational_function(self):
 
         # Poles on both sides of the real axis.
