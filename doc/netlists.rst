@@ -94,7 +94,7 @@ Here's a list of the known components that can be used for circuit
 simulation (additional components can be drawn, see
 :ref:`schematic-components`):
 
-- Arbitrary voltage source:
+- Arbitrary voltage source
 
    `Vname Np Nm Vexpr`
 
@@ -112,7 +112,7 @@ simulation (additional components can be drawn, see
 
    `V1 1 0 {s * 0 + 10}`  This is a transient source defined in the s-domain, equivalent to `V1 1 0 s 10`
 
-- DC voltage source of voltage V:
+- DC voltage source of voltage V
 
    `Vname Np Nm dc V`
 
@@ -132,7 +132,7 @@ simulation (additional components can be drawn, see
 
    `Vname Np Nm s V`
 
-- Arbitrary current source:
+- Arbitrary current source
 
    `Iname Np Nm Iexpr`
 
@@ -148,7 +148,7 @@ simulation (additional components can be drawn, see
 
    `I1 1 0 {s * 0 + 10}`  This is a transient source defined in the s-domain, equivalent to `I1 1 0 s 10`
 
-- DC current source of current I:
+- DC current source of current I
 
    `Iname Np Nm dc I`
 
@@ -168,7 +168,7 @@ simulation (additional components can be drawn, see
 
    `Iname Np Nm s I`
 
-- Resistor of resistance R:
+- Resistor of resistance R
 
    `Rname Np Nm R`
 
@@ -176,11 +176,11 @@ simulation (additional components can be drawn, see
 
    `NRname Np Nm R`
 
-- Conductor of conductance G:
+- Conductor of conductance G
 
    `Gname Np Nm G`
 
-- Inductor of inductance L:
+- Inductor of inductance L
 
    `Lname Np Nm L`
 
@@ -188,7 +188,7 @@ simulation (additional components can be drawn, see
 
    Here `i0` is the initial current through the inductor.  If this is specified then the circuit is solved as an initial value problem.
 
-- Capacitor of capacitance C:
+- Capacitor of capacitance C
 
    `Cname Np Nm C`
 
@@ -196,19 +196,19 @@ simulation (additional components can be drawn, see
 
    Here `v0` is the initial voltage across the capacitor.  If this is specified then the circuit is solved as an initial value problem.
 
-- Wire:
+- Wire
 
    `Wname Np Nm`
 
    Note, if name is not specified, a unique name is chosen.  See :ref:`autonaming`.
 
-- Open circuit:
+- Open circuit
 
    `Oname Np Nm`
 
    Note, if name is not specified, a unique name is chosen.  See :ref:`autonaming`.
 
-- Port:
+- Port
 
    `Pname Np Nm`
 
@@ -247,7 +247,7 @@ simulation (additional components can be drawn, see
 
    `Fname Np Nm Vcontrol F`
 
-- Voltage-controlled current source (VCCS) of transadmittance G with controlling nodes Nip and Nim:
+- Voltage-controlled current source (VCCS) of transadmittance G with controlling nodes Nip and Nim
 
    `Gname Np Nm Nip Nim G`
 
@@ -257,7 +257,7 @@ simulation (additional components can be drawn, see
 
    `Hname Np Nm control H`
 
-- Ideal transformer (this even works at DC!) with Np primary turns and Ns secondary turns:
+- Ideal transformer (this even works at DC!) with Np primary turns and Ns secondary turns
 
    `TFname Nsp Nsm Npp Npm [Ns=1] [Np=1]`
 
@@ -271,31 +271,31 @@ simulation (additional components can be drawn, see
 
    `TFname Ns2p Ns2m Ns1p Ns1m Np2p Np2m Np1p Np1m sscss [Ns2=1] [Ns1=1] [Np2=1] [Np1=1]`
 
-- Ideal gyrator of gyration resistance R:
+- Ideal gyrator of gyration resistance R
 
    `GYname Np Nm Nip Nim R`
 
-- Mechanical spring:
+- Mechanical spring
 
    `kname Np Nm k`
 
    `kname Np Nm k f0` Here `f0` is the initial force.  If this is specified then the circuit is solved as an initial value problem.
 
-- Mechanical mass:
+- Mechanical mass
 
    `mname Np Nm m`
 
    `mname Np Nm m u0` Here `u0` is the initial velocity.  If this is specified then the circuit is solved as an initial value problem.
 
-- Mechanical damper:
+- Mechanical damper
 
    `rname Np Nm r` Here `r` is the friction coefficient.
 
-- Reluctance:
+- Reluctance
 
    `RLname Np Nm R`
 
-- Switch:
+- Switch
 
   `SW Np Nm activation-time`    Normally open switch.
 
@@ -309,7 +309,7 @@ simulation (additional components can be drawn, see
 
 The activation-time argument defaults to zero.
 
-- Two-port:
+- Two-port
 
    `TPname Np Nm Nip Nim A A11 A12 A21 A22 V1a I1a`
 
@@ -331,7 +331,7 @@ the negative input node.  Note, conventional current flows from
 `positive-node` to `negative-node`.  Node names can be numeric or
 symbolic.  The ground node is designated `0`.
 
-- Transmission-line:
+- Transmission-line
 
    `TPname Np Nm Nip Nim Z0 gamma length`
 
