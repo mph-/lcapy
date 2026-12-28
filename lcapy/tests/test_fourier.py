@@ -245,3 +245,14 @@ class LcapyTester(unittest.TestCase):
         H = expr('j * 2 * pi * f * R * C / (1 + j * 2 * pi * f * R * C)')
         h = expr('delta(t) - exp(-t / (R * C)) * u(t) / (R * C)')
         self.assertEqual(H(t), h, "high-pass filter")
+
+    def test_fourier_causal_sin(self):
+        """Check that Fourier transforms of causal sines can be inverted"""
+
+        for x in (expr('sin(t) * u(t)'), expr('sin(2 * pi * t) * u(t)'),
+                  expr('3 * sin(2 * t) * u(t) + delta(t)')):
+            X = x(f)
+            self.assertEqual(X(t)(f), X, 'Round trip %s' % x)
+            for tv in (-1.5, 0.5, 2.5):
+                self.assertAlmostEqual(complex(X(t).evaluate(tv)),
+                                       complex(x.evaluate(tv)))

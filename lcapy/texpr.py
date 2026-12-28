@@ -16,7 +16,7 @@ from .fourier import fourier_transform
 from .hilbert import hilbert_transform
 from .inverse_hilbert import inverse_hilbert_transform
 from .units import u as uu
-from sympy import Heaviside, limit, Expr as symExpr
+from sympy import DiracDelta, Heaviside, limit, Expr as symExpr
 
 
 __all__ = ('TimeDomainExpression', 'texpr', )
@@ -167,7 +167,14 @@ class TimeDomainExpression(TimeDomain, Expr):
             result = result(var)
 
         # This has a lot of overhead, is it worthwhile?
-        result = result.simplify()
+        if result.has(DiracDelta):
+            # Simplify the terms separately.  Otherwise the Dirac deltas
+            # can be put over a common denominator that is zero where
+            # they are, for example, for sin(t) * u(t), and the inverse
+            # transform then fails.
+            result = result.simplify_terms()
+        else:
+            result = result.simplify()
         return result
 
     def fourier(self, var=None, evaluate=True, **assumptions):
