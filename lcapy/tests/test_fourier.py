@@ -239,6 +239,42 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(expr('rampstep(t)').FT(), DiracDelta(f) / 2 +
                          step**2 * (1 - delay), "rampstep(t)")
 
+    def test_fourier_steps(self):
+
+        s = j * 2 * pi * f
+
+        # Products of steps.
+        self.assertEqual((u(t) * u(t - 1)).FT(), u(t - 1).FT(),
+                         "u(t) * u(t - 1)")
+        self.assertEqual((u(t) * u(2 - t)).FT(), (1 - exp(-2 * s)) / s,
+                         "u(t) * u(2 - t)")
+        self.assertEqual((u(t - 2) * u(1 - t)).FT(), 0, "u(t - 2) * u(1 - t)")
+        self.assertEqual(expr('u(t + a) * u(a - t)').FT(),
+                         expr('sin(2 * pi * a * f) / (pi * f)'),
+                         "u(t + a) * u(a - t)")
+
+        # Exponentials with a delay.
+        self.assertEqual((exp(-t) * u(t - 1)).FT(), exp(-s - 1) / (s + 1),
+                         "exp(-t) * u(t - 1)")
+        self.assertEqual((exp(2 * t) * u(1 - 2 * t)).FT(),
+                         exp(1 - s / 2) / (2 - s), "exp(2 * t) * u(1 - 2 * t)")
+
+        self.assertEqual((exp(-f) * u(f - 1)).IFT(),
+                         exp(j * 2 * pi * t - 1) / (1 - j * 2 * pi * t),
+                         "exp(-f) * u(f - 1)")
+
+        # Functions that are rewritten using steps.
+        self.assertEqual(expr('ramp(t - 1)').FT(), -DiracDelta(f) / 2 +
+                         j * DiracDelta(f, 1) / (4 * pi) + exp(-s) / s**2,
+                         "ramp(t - 1)")
+        self.assertEqual(expr('rampstep(2 * t)').FT(), DiracDelta(f) / 2 +
+                         2 * (1 - exp(-s / 2)) / s**2, "rampstep(2 * t)")
+        X = expr('exp(-t) * rect(t)').FT()
+        s = j * 2 * pi * 0.3
+        self.assertAlmostEqual(X.evaluate(0.3),
+                               ((exp((s + 1) / 2) - exp(-(s + 1) / 2)) /
+                                (s + 1)).evaluate(), 12, "exp(-t) * rect(t)")
+
     def test_inverse_fourier_highpass(self):
 
         # The impulse response of a stable, causal filter is zero for t < 0.

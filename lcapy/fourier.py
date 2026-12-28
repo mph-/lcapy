@@ -24,13 +24,13 @@ from sympy import sympify, pi, exp, I, oo, S, sign, sin, cos, sinh, cosh, tanh
 from sympy import DiracDelta, Heaviside, FourierTransform, Integral, Sum, Symbol
 from sympy import fourier_transform as sympy_fourier_transform, Function
 from sympy import cancel, conjugate, Derivative, diff, factorial, fraction, im
-from sympy import Mul, roots
+from sympy import Add, Max, Min, Mul, roots
 from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const, similarity_shift, expand_functions
 from .utils import scale_shift, twiddle
 from .simplify import simplify_dirac_delta
-from .extrafunctions import rect, sincn, sincu, trap, tri, comb
+from .extrafunctions import rect, sincn, sincu, trap, tri, comb, ramp, rampstep
 
 __all__ = ('FT', )
 
@@ -194,6 +194,66 @@ class FourierTransformer(BilateralForwardTransformer):
         X = simplify_dirac_delta(self.term(x, t, f).expand(), f)
         return scale**n * diff(X, f, n)
 
+    def merge_steps(self, expr, t):
+        """Rewrite a product of steps u(a * t + b) as a single step or as the
+        difference of two steps.  Return None if expr has other functions
+        than steps and exponentials."""
+
+        start = -oo
+        end = oo
+        others = 1
+
+        for factor in Mul.make_args(expr):
+            base, exponent = factor.as_base_exp()
+            if base.func == Heaviside and exponent.is_Integer and exponent > 0:
+                scale, shift = scale_shift(base.args[0], t)
+                edge = -shift / scale
+                if scale.is_positive:
+                    start = Max(start, edge)
+                elif scale.is_negative:
+                    end = Min(end, edge)
+                else:
+                    return None
+            elif (factor.is_polynomial(t) or
+                  (factor.func == exp and factor.args[0].is_polynomial(t) and
+                   factor.args[0].as_poly(t).is_linear)):
+                others *= factor
+            else:
+                return None
+
+        if start == -oo and end == oo:
+            return None
+        if end == oo:
+            return others * Heaviside(t - start)
+        if start == -oo:
+            return others * Heaviside(end - t)
+        # The product is zero if end < start.
+        return (others * (Heaviside(t - start) - Heaviside(t - end)) *
+                Heaviside(end - start))
+
+    def steps(self, expr, t, f):
+        """Handle products of steps, exponentials, and functions such as
+        rect(t) that can be rewritten using steps."""
+
+        def is_steps(expr):
+            return (expr.is_Function and
+                    expr.func in (rect, tri, trap, ramp, rampstep) and
+                    expr.args[0].is_polynomial(t) and
+                    expr.args[0].as_poly(t).is_linear)
+
+        expr2 = expr.replace(is_steps, lambda foo: expand_functions(foo, t))
+        result = 0
+        for term in Add.make_args(expr2.expand()):
+            term = self.merge_steps(term, t)
+            if term is None:
+                return None
+            result += term
+
+        result = result.expand()
+        if result == expr:
+            return None
+        return Add(*[self.term(term, t, f) for term in Add.make_args(result)])
+
     def function(self, expr, t, f):
 
         # Note, f is not negated for an inverse transform if the
@@ -314,19 +374,22 @@ class FourierTransformer(BilateralForwardTransformer):
         elif False and expr == exp(t):
             # SymPy does not like Dirac Delta of a complex argument.
             return DiracDelta(sf + I / (2 * pi))
-        # exp(c1 * t + c0) * u(t) or exp(c1 * t + c0) * u(-t)
+        # exp(c1 * t + c0) * u(a * t + b)
         elif (expr.is_Mul and len(expr.args) == 2 and
               expr.args[1].is_Function and expr.args[1].func == exp and
               expr.args[1].args[0].is_polynomial(t) and
               expr.args[1].args[0].as_poly(t).is_linear and
               expr.args[0].is_Function and
               expr.args[0].func == Heaviside and
-              expr.args[0].args[0] in (t, -t)):
-            foo = expr.args[1].args[0]
-            c0 = foo.coeff(t, 0)
-            c1 = foo.coeff(t, 1)
-            result = exp(c0) / (I * 2 * pi * sf - c1)
-            return result if expr.args[0].args[0] == t else -result
+              expr.args[0].args[0].is_polynomial(t) and
+              expr.args[0].args[0].as_poly(t).is_linear):
+            c1, c0 = scale_shift(expr.args[1].args[0], t)
+            a, b = scale_shift(expr.args[0].args[0], t)
+            if not (a.is_positive or a.is_negative):
+                return None
+            s = I * 2 * pi * sf
+            result = exp(c0 - (c1 - s) * b / a) / (s - c1)
+            return result if a.is_positive else -result
 
         # Sympy incorrectly gives exp(-a * t) instead of exp(-a * t) * Heaviside(t)
         elif expr.is_Pow and expr.args[1] == -1 and expr.args[0].has(t):
@@ -465,6 +528,9 @@ class FourierTransformer(BilateralForwardTransformer):
 
         if result is None:
             result = self.power(other, t, f)
+
+        if result is None:
+            result = self.steps(other, t, f)
 
         if result is None and num > 1:
             # Look for a product of functions and convert to convolution
