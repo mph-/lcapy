@@ -259,7 +259,7 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual((u(t) * u(2 - t)).FT(), (1 - exp(-2 * s)) / s,
                          "u(t) * u(2 - t)")
         self.assertEqual((u(t - 2) * u(1 - t)).FT(), 0, "u(t - 2) * u(1 - t)")
-        self.assertEqual(expr('u(t + a) * u(a - t)').FT(),
+        self.assertEqual(expr('u(t + a) * u(a - t)').FT().simplify(),
                          expr('sin(2 * pi * a * f) / (pi * f)'),
                          "u(t + a) * u(a - t)")
 
