@@ -481,8 +481,22 @@ class CircuitGraph(object):
 
         return [d['name'] for n1, n2, d in self.G.edges(data=True)]
 
-    def in_series(self, cpt_name):
-        """Return set of component names in series with cpt including itself."""
+    @property
+    def control_nodes(self):
+        """Return set of names of nodes that control components, for example,
+        the inputs of an opamp.  The graph does not have edges for these."""
+
+        nodes = set()
+        for elt in self.cct.elements.values():
+            if not elt.is_twoport:
+                nodes.update(elt.node_names[2:])
+        return nodes
+
+    def in_series(self, cpt_name, stop_nodes=()):
+        """Return set of component names in series with cpt including itself.
+
+        Components on the other side of a node in `stop_nodes` are not
+        included."""
 
         # FIXME: determine R1 in series for R3 for R1 + (R2 | L) + R3
         # FIXME: R1 and R2 not in series for R1 | R2
@@ -498,7 +512,7 @@ class CircuitGraph(object):
 
         def follow(node):
             neighbours = UG[node]
-            if len(neighbours) > 2:
+            if len(neighbours) > 2 or node in stop_nodes:
                 return
             for n, e in neighbours.items():
                 if not e['name'] in series:

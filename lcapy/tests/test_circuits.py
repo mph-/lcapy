@@ -1116,6 +1116,36 @@ R2 3 0 1""")
         self.assertEqual(a[2].v, voltage('-Ad * Vd + Ac * Vc + Vocm'),
                          'fdopamp -')
 
+    def test_simplify_dependent_components(self):
+        """Test simplify keeps what other components depend on"""
+
+        for net in ('R1 1 2 1; R2 2 0 4; E1 3 0 2 0 3; R3 3 0 1',
+                    'R1 1 2 1; R2 2 0 4; G1 3 0 2 0 3; R3 3 0 1',
+                    'R1 1 2 1; R2 2 0 4; E1 3 0 opamp 2 4 A; '
+                    'R3 3 4 2; R4 4 0 1',
+                    'V2 2 1 3; R1 2 0 1; F1 3 0 V1 2; R3 3 0 1',
+                    'V2 2 1 3; R1 2 0 1; H1 3 0 V1 2; R3 3 0 1',
+                    'R1 1 2 1; L1 2 4 2; L2 4 0 1; L3 3 0 2; '
+                    'K1 L1 L3 0.5; R3 3 0 1',
+                    'R1 1 2 1; R2 2 4 2; TF1 3 0 4 0 2; R3 3 5 1; R4 5 0 1',
+                    'R1 1 2 1; R2 2 4 2; TL1 3 0 4 0 50 1 1; '
+                    'R3 3 5 1; R4 5 0 1'):
+            a = Circuit('V1 1 0 {10 * u(t)}\n' + net.replace('; ', '\n'))
+            b = a.simplify()
+            self.assertEqual(a[3].V(s), b[3].V(s), net)
+
+        # Components on the same side of a control node can be combined.
+        a = Circuit("""
+V1 1 0 10
+R1 1 2 1
+R2 2 3 1
+R3 3 0 2
+E1 4 0 3 0 2
+R4 4 0 1""")
+        b = a.simplify()
+        self.assertEqual(b.Rt1.Z, impedance(2), "Rt1")
+        self.assertEqual(b.R3.Z, impedance(2), "R3")
+
     def test_R_simplify(self):
 
         a = Circuit("""

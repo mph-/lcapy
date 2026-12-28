@@ -528,7 +528,8 @@ class NetlistMixin(object):
         lists = []
         while names != []:
             name = names[0]
-            parallel = self._in_parallel_names(name)
+            # Ignore the branches of two-port components.
+            parallel = self._in_parallel_names(name) & set(self._elements)
             if len(parallel) > 1:
                 lists.append(parallel)
             for name in parallel:
@@ -541,10 +542,14 @@ class NetlistMixin(object):
     def _in_series_all(self):
 
         names = self._potential_combine_names()
+        # The voltages of these nodes are required, so do not combine
+        # the components on either side of them.
+        control_nodes = self.cg.control_nodes
         lists = []
         while names != []:
             name = names[0]
-            series = self._in_series_names(name)
+            # Ignore the branches of two-port components.
+            series = self.cg.in_series(name, control_nodes) & set(self._elements)
             if len(series) > 1:
                 lists.append(series)
             for name in series:
