@@ -250,45 +250,43 @@ class DTStateSpace(StateSpaceBase):
         """Observability gramian matrix."""
         return self.observability_gramian
 
-    def minimum_energy_input(self, steps, xfinal, x0=None):
-        """Determine minimum energy (least norm) input vector that results in
-        state `xfinal` in `steps` time steps from initial state
-        `x0`."""
+    def _state_from_input(self, steps, xfinal, x0):
+        """Return the part of the state `xfinal` after `steps` time steps
+        that is not due to the initial state `x0`."""
 
-        x0 = self._make_initial(x0)
-
-        if steps < 0:
+        if steps < 1:
             raise ValueError('steps must be positive')
-
-        C = self.controllability_matrix_steps(steps)
 
         if not isinstance(xfinal, sym.MatrixBase):
             xfinal = Matrix(xfinal)
-        xdiff = xfinal - x0
+        return xfinal - self.A**steps * self._make_initial(x0)
 
+    def minimum_energy_input(self, steps, xfinal, x0=None):
+        """Determine minimum energy (least norm) input that results in state
+        `xfinal` in `steps` time steps from initial state `x0`.
+
+        The result has a row for each time step and a column for each
+        input."""
+
+        xdiff = self._state_from_input(steps, xfinal, x0)
+        C = self.controllability_matrix_steps(steps)
+
+        # This starts with the inputs of the last time step.
         uflip = C.T * (C * C.T).inv() * xdiff
-        return uflip[::-1, :]
+        return uflip.reshape(steps, self.Nu)[::-1, :]
 
     def minimum_energy(self, steps, xfinal, x0=None):
         """Determine minimum energy that results in state `xfinal` in `steps`
         time steps from initial state `x0`."""
 
-        x0 = self._make_initial(x0)
-
-        if steps < 0:
-            raise ValueError('steps must be positive')
-
+        xdiff = self._state_from_input(steps, xfinal, x0)
         C = self.controllability_matrix_steps(steps)
-
-        if not isinstance(xfinal, sym.MatrixBase):
-            xfinal = Matrix(xfinal)
-        xdiff = xfinal - x0
 
         return (xdiff.T * (C * C.T).inv() * xdiff)[0]
 
     def state_transfer(self, u, x0=None):
-        """Return transitioned state given inputs `u` specified as a list of
-        column vectors; one for each time step."""
+        """Return transitioned state given inputs `u` specified as a matrix
+        with a row for each time step and a column for each input."""
 
         x0 = self._make_initial(x0)
 
@@ -297,7 +295,8 @@ class DTStateSpace(StateSpaceBase):
 
         C = self.controllability_matrix_steps(steps)
 
-        xfinal = self.A**steps * x0 + C * u[::-1, :]
+        uflip = u[::-1, :].reshape(len(u), 1)
+        xfinal = self.A**steps * x0 + C * uflip
         return xfinal
 
     def zero_state_response(self, u=None):
