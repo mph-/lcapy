@@ -423,6 +423,22 @@ C1 5 6; down=1.5
 
         self.assertEqual(Vgain, Vgain1, 'voltage gain')
 
+    def test_circuit_to_ladder_parallel_cpts(self):
+        """Check the example of ladder() in the documentation"""
+
+        cct = Circuit('R1 1 3\nL1 3 4\nC1 4 0\nR2 4 0\n'
+                      'R3 4 9\nL2 9 10\nC2 10 0\nR4 10 0')
+        self.assertEqual(str(cct.ladder(1, 0, 10, 0)),
+                         "Ladder(Ser(R('R1'), L('L1')), Par(C('C1'), R('R2')),"
+                         " Ser(R('R3'), L('L2')), Par(C('C2'), R('R4')))")
+        self.assertEqual(cct.ladder(1, 0, 4, 0).voltage_gain.simplify(),
+                         expr('R2 / (R2 + (L1 * s + R1) * (C1 * R2 * s + 1))'
+                              ).simplify())
+
+        # The names of the dummy wires in the circuit graph start with W too.
+        cct = Circuit('West.R1 1 2 1\nR2 2 0 1\nR3 2 0 1')
+        self.assertEqual(cct.ladder(1, 0, 2, 0).voltage_gain, expr('1 / 3'))
+
     def test_ZMatrix_Lsection(self):
         """Check ZMatrix.Lsection"""
 

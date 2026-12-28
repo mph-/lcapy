@@ -80,6 +80,15 @@ class Edge:
         self.to_node = to_node
         self.cpt_name = cpt_name
 
+    @property
+    def dummy(self):
+        """Return True for the dummy wire at a dummy node, for example
+        for W0 at *0."""
+
+        return self.cpt_name in [node.replace('*', 'W') for node in
+                                 (self.from_node, self.to_node)
+                                 if node.startswith('*')]
+
     def __str__(self):
 
         return str(self.from_node) + '->' + str(self.to_node) + ' : ' + self.cpt_name
@@ -403,6 +412,7 @@ class CircuitGraph(object):
     def node_edges(self, node):
         """Return list of edges connected to specified node."""
 
+        node = str(node)
         edges = Edges()
 
         for node1, edge in self.node_edges1(node).items():
@@ -695,7 +705,7 @@ class CircuitGraph(object):
             node = edge.to_node
 
             # Give up if detect weird cpt such as SP.
-            if len(self.cct[edge.cpt_name].nodes) > 2:
+            if not edge.dummy and len(self.cct[edge.cpt_name].nodes) > 2:
                 return Path()
 
             if node == quit_node:
