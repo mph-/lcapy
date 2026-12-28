@@ -114,3 +114,26 @@ def test_include_override_warning_as_error_does_not_leak_namespace(tmp_path):
     assert list(cct.elements) == ['active.R1']
     assert cct.namespace == ''
     assert cct.subnetlists == {'active': str(known)}
+
+
+@pytest.mark.parametrize('extension', ('', '.sch'))
+@pytest.mark.parametrize('alias', ('', 'stage'))
+def test_include_relative_with_optional_extension(tmp_path, monkeypatch,
+                                                  extension, alias):
+    project = tmp_path / 'project with spaces'
+    project.mkdir()
+    write_subnet(project, 'modules', 'filter.sch')
+    cwd = tmp_path / 'different cwd'
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+
+    main = project / 'main.sch'
+    include = 'modules/filter' + extension
+    prefix = alias + '.' if alias else ''
+    suffix = ' as ' + alias if alias else ''
+    main.write_text(f'.include {include}{suffix}\n'
+                    f'W {prefix}2 0\nV1 {prefix}1 0 3\n')
+    cct = Circuit(str(main))
+
+    assert prefix + 'R1' in cct.elements
+    assert cct.elements[prefix + 'R1'].I.dc.expr == Rational(3, 5)

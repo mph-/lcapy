@@ -39,6 +39,13 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(x.as_impulses(), e, "as_impulses")
         self.assertEqual(x.zeropad(2), y, "zeropad")
+
+        # The zeros follow the last sample, wherever the sequence starts
+        for start in (-2, 3):
+            xs = seq((1, 2), ni=(start, start + 1)).zeropad(2)
+            self.assertEqual(list(xs.vals), [1, 2, 0, 0], "zeropad vals")
+            self.assertEqual(list(xs.n), list(range(start, start + 4)),
+                             "zeropad indices")
         self.assertEqual(x.prune(), x, "prune")
         self.assertEqual(y.extent, 3, "extent")
         self.assertEqual(y.origin, 0, "origin")
@@ -86,6 +93,14 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(a * x, w, "multiply")
         self.assertEqual(w / x, a, "divide")
         self.assertEqual(w + a - w, a, "add/sub")
+
+    def test_sequence_lfilter(self):
+
+        x = seq((1, 2, 3, 4))
+
+        self.assertEqual(x.lfilter((1, 1)), seq((1, 3, 5, 7)), "FIR")
+        self.assertEqual(x.lfilter((2,), (2, -1)),
+                         seq('{1, 5/2, 17/4, 49/8}'), "IIR")
 
     def test_zexpr(self):
 

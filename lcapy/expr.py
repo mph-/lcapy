@@ -27,6 +27,7 @@ from .sym import nsym, ksym, zsym
 from .state import state, validate
 from .printing import pprint, pretty, print_str, latex
 from .functions import sqrt, log10, atan2, gcd, exp, Function, Eq
+from .extrafunctions import UnitImpulse
 from .root import pair_conjugates
 from .units import units, u as uu, dB
 from .utils import (as_N_D, as_sum, remove_images, split_dirac_delta,
@@ -2442,8 +2443,12 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                               "scipy", "numpy", "math", "sympy"])
 
             def find_limit(arg):
+                # SymPy ignores an impulse at arg when it finds the limit,
+                # for example, of (1 - UnitImpulse(k)) / k at k = 0.
+                expr1 = expr.replace(lambda e: isinstance(e, UnitImpulse),
+                                     lambda e: e.subs(var, arg))
                 try:
-                    return expr.limit(var, arg)
+                    return expr1.limit(var, arg)
                 except NotImplementedError as e:
                     error = e
 
@@ -2458,7 +2463,7 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
                     # Use NumPy since sym.atan2(-oo, -1) is NaN.
                     return sym.Float(np.arctan2(float(y0), float(x0)))
 
-                return expr.replace(sym.atan2, atan2_limit).limit(var, arg)
+                return expr1.replace(sym.atan2, atan2_limit).limit(var, arg)
 
             def func(arg):
                 # Lambdify barfs on (-1)**n if for negative values of n.
@@ -2468,10 +2473,20 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
                 if is_causal and arg < 0:
                     return 0
+
+                # NumPy integers overflow silently and cannot be raised
+                # to a negative power, unlike Python integers.
+                if isinstance(arg, np.integer):
+                    arg = int(arg)
+
                 try:
                     result = func1(arg)
                 except ZeroDivisionError:
                     result = complex(find_limit(arg))
+
+                if isinstance(result, int):
+                    # NumPy cannot check integers over 64 bits for NaN.
+                    return result
 
                 # If get NaN evaluate limit.  This helps for sin(t) / t.
                 if np.isnan(result):
@@ -3820,8 +3835,8 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         if len(terms) > 1:
             result = 0
             for term in terms:
-                result += term.approximate(method,
-                                           ndegree, ddegree, defs, threshold)
+                result += term.approximate(ndegree, ddegree, method,
+                                           defs, threshold)
             return result
 
         if method == 'taylor':

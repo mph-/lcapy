@@ -285,6 +285,20 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual2(H, 1 / (s * 'R1' * 'C1' + 1),  "Incorrect ratio")
 
+    def test_VRC_delayed_step(self):
+        """Check current in VRC circuit with delayed step source
+
+        """
+
+        a = Circuit()
+        a.add('V1 1 0 {u(t - 2)}')
+        a.add('R1 1 2 1')
+        a.add('C1 2 0 1')
+
+        self.assertEqual(a.R1.I(s), exp(-2 * s) / (s + 1), "s-domain current")
+        self.assertEqual(a.R1.I(t), exp(2 - t) * u(t - 2),
+                         "time-domain current")
+
     def test_causal1(self):
         """Test VRL circuit causality"""
 
@@ -735,6 +749,61 @@ R2 3 0 1""")
         self.assertEqual(a[2].V, voltage('V * Ns1 / Np1'), "incorrect voltage")
         self.assertEqual(a[3].V, voltage('V * Np2 / Np1'), "incorrect voltage")
         self.assertEqual(a.TF.I, current('V * Ns2 / (Np1 * R1)'), "incorrect current")
+
+    def test_TF3_shared_node(self):
+        """Test three winding transformer connected as autotransformer"""
+
+        a = Circuit("""
+        TF 1 3 2 0 3 0 scss 5 3 1
+        V 4 0 {1}
+        R 4 3 1
+        R1 1 0 1
+        R2 2 0 1""")
+
+        self.assertEqual(a[3].v, voltage('1 / 46'), "incorrect primary voltage")
+        self.assertEqual(a[1].v, voltage('6 / 46'), "incorrect voltage")
+        self.assertEqual(a[2].v, voltage('3 / 46'), "incorrect voltage")
+
+    def test_TF4_load(self):
+        """Test loads are reflected to primary of four winding transformer"""
+
+        a = Circuit("""
+        TF 1 0 2 0 3 0 4 5 sscss 5 3 2 1
+        V 6 0 {1}
+        Rs1 6 4 1
+        Rs2 5 0 1
+        R1 1 0 1
+        R2 2 0 1
+        R3 3 0 1""")
+
+        # The primary sees a conductance of 5**2 + 3**2 + 2**2 = 38.
+        self.assertEqual(a.Rs1.i, current('38 / 77'), "incorrect primary current")
+        self.assertEqual(a.Rs2.i, current('38 / 77'), "incorrect primary current")
+        self.assertEqual(a[1].v, voltage('5 / 77'), "incorrect voltage")
+        self.assertEqual(a[2].v, voltage('3 / 77'), "incorrect voltage")
+        self.assertEqual(a[3].v, voltage('2 / 77'), "incorrect voltage")
+
+    def test_shorted_inductor(self):
+        """Test inductor with both ends connected to the same node"""
+
+        netlist = """
+        V1 1 0 %s
+        R1 1 2 5
+        L1 2 3 1
+        W 2 3
+        R2 3 0 5"""
+
+        a = Circuit(netlist % 'step 10')
+        self.assertEqual(a.R1.I(s), current(1 / s), "incorrect s current")
+        self.assertEqual(a[3].V(s), voltage(5 / s), "incorrect s voltage")
+        self.assertEqual(a.L1.I(s), current(0 * s), "incorrect s inductor current")
+
+        a = Circuit(netlist % 'ac 10 0 3')
+        self.assertEqual(a.R1.i, current('cos(3 * t)'), "incorrect ac current")
+
+        a = Circuit(netlist % 'dc 10')
+        self.assertEqual(a.R1.I.dc, 1, "incorrect dc current")
+        self.assertEqual(a.L1.I.dc, 0, "incorrect dc inductor current")
 
     def test_TVtriode(self):
         """ Test thermionic valve triode"""
@@ -1265,6 +1334,46 @@ V2 3 0 ac
         # Only the voltage source is connected to the input.
         cct = Circuit('V1 1 0 step\nR1 2 0\nC1 2 0')
         self.assertEqual(cct.transfer(1, 0, 2, 0), 0, 'not connected')
+
+    def test_transfer_loaded_output(self):
+        """Check transfer functions to a node inside a longer network"""
+
+        net = 'L1 1 2 2\nC2 2 0 3\nL2 2 3 4\nC3 3 0 5\nR3 3 0 2'
+        # The impedance at node 2 without L1.
+        Z = 1 / (3 * s + 1 / (4 * s + 1 / (5 * s + 0.5)))
+        H = (Z / (2 * s + Z)).simplify()
+
+        for source in ('V1 1 0 step', 'V1 1 0 step\nC1 1 0 1',
+                       'V1 5 0 step\nR1 5 0 1\nE1 1 0 5 0 1',
+                       'R1 1 0 1'):
+            cct = Circuit(source + '\n' + net)
+            for method in ('transfer', 'voltage_gain'):
+                H1 = getattr(cct, method)(1, 0, 2, 0)
+                self.assertEqual(H1.simplify(), H, source)
+
+        cct = Circuit('R1 1 0 1\n' + net)
+        Z21 = (Z / (1 + 2 * s + Z)).simplify()
+        self.assertEqual(cct.transimpedance(1, 0, 2, 0).simplify(), Z21)
+
+        # The short-circuit at the output bypasses the rest of the network.
+        self.assertEqual(cct.current_gain(1, 0, 2, 0).simplify(),
+                         (-1 / (1 + 2 * s)).simplify())
+        self.assertEqual(cct.transadmittance(1, 0, 2, 0).simplify(),
+                         -1 / (2 * s))
+
+        # ladder() ignores the rest of the network.
+        self.assertEqual(cct.ladder(1, 0, 2, 0).voltage_gain.simplify(),
+                         1 / (6 * s**2 + 1))
+
+    def test_transfer_ladder_with_rheostat(self):
+        """Check that a load connected to the wiper is not ignored"""
+
+        net = 'V1 1 0 step\nR1 1 0 1\nR2 1 2 2\nC1 2 0 3\nR3 2 3 4\n'
+        # Both have 6 ohm between node 3 and ground.
+        cct1 = Circuit(net + 'RV1 4 0 3 10 0.6')
+        cct2 = Circuit(net + 'R4 3 0 6')
+        self.assertEqual(cct1.transfer(1, 0, 3, 0).simplify(),
+                         cct2.transfer(1, 0, 3, 0).simplify())
 
     def test_annotate_deprecated(self):
         """Check the deprecated annotate_voltage and annotate_current"""

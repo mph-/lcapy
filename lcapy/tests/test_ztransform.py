@@ -198,6 +198,13 @@ class LcapyZTransforms(unittest.TestCase):
         # Need to teach that these are equal
         #self.assertEqual(y1, y2, "integrate")
 
+    def test_ztransform_unknown_sum(self):
+
+        # There is no rule for this one, so the definition is returned.
+        X = expr('sin(n)**2 * u(n)').ZT()
+        self.assertEqual(X, expr('Sum(sin(m)**2 * z**(-m), (m, 0, oo))'),
+                         "sin(n)**2 * u(n)")
+
     def test_convolution(self):
 
         a = expr('a(n)')
@@ -244,6 +251,34 @@ class LcapyZTransforms(unittest.TestCase):
             expected = np.r_[0, np.cumprod(np.r_[1, np.full(N - 2, pole)])]
 
             np.testing.assert_allclose(result, expected, err_msg=string)
+
+    def test_matched_ztransform_scale(self):
+
+        # Each factor (s + a) maps to (1 - exp(-a * dt) / z) / dt.
+        p1 = 1 - exp(-dt) / z
+        p2 = 1 - exp(-2 * dt) / z
+        H = transfer(1 / ((s + 1) * (s + 2)))
+        self.assertEqual(H.discretize('matched-Z'), dt**2 / (p1 * p2),
+                         "two excess poles")
+
+        H = transfer((s + 2) / (s + 1))
+        self.assertEqual(H.discretize('matched-Z'), p2 / p1,
+                         "no excess poles")
+
+        # For a signal, v[n] approximates v(n * dt).
+        V = voltage(1 / ((s + 1) * (s + 2)))
+        self.assertEqual(V.discretize('matched-Z'), dt / (p1 * p2), "signal")
+
+    def test_simpson_scale(self):
+
+        # Simpson's rule substitutes s with the value below.
+        sz = (3 / dt) * (z**2 - 1) / (z**2 + 4 * z + 1)
+
+        H = transfer(1 / (s + 2))
+        self.assertEqual(H.discretize('simpson'), 1 / (sz + 2), "ratio")
+
+        V = voltage(1 / (s + 2))
+        self.assertEqual(V.discretize('simpson'), 1 / (sz + 2) / dt, "signal")
 
     def test_matched_ztransform_repeated_roots(self):
 

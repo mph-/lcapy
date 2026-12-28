@@ -107,6 +107,8 @@ class LcapyTester(unittest.TestCase):
 
         self.assertEqual(2 * sinc(t).FT(), 2 * rect(f))
         self.assertEqual(sinc(2 * t).FT(), rect(f / 2) / 2)
+        self.assertEqual(expr('sinc(2 * t)').FT(), rect(f / 2) / 2)
+        self.assertEqual(Circuit('''\nV1 1 0 {sinc(t)}''').V1.V(f), rect(f))
 
         self.assertEqual((rect(t) * cos(2 * pi * t)).FT(),
                          sinc(f - 1) / 2 + sinc(f + 1) / 2)
@@ -211,6 +213,31 @@ class LcapyTester(unittest.TestCase):
         # Repeated pole.
         self.assertEqual((1 / (1 + j * 2 * pi * f)**2)(t),
                          t * exp(-t) * u(t), "1 / (1 + j * 2 * pi * f)**2")
+
+    def test_fourier_power(self):
+
+        step = 1 / (j * 2 * pi * f)
+        delay = exp(-j * 2 * pi * f)
+
+        # t**n * x(t) where x(t) has a shift or a scale.
+        self.assertEqual((t * u(t - 1)).FT(), j * DiracDelta(f, 1) / (4 * pi) +
+                         (step**2 + step) * delay, "t * u(t - 1)")
+        self.assertEqual((t * u(-t)).FT(), j * DiracDelta(f, 1) / (4 * pi) -
+                         step**2, "t * u(-t)")
+        self.assertEqual((t * sign(t - 1)).FT(), 2 * (step**2 + step) * delay,
+                         "t * sign(t - 1)")
+        self.assertEqual((t**2 * u(t)).FT(), -DiracDelta(f, 2) / (8 * pi**2) +
+                         2 * step**3, "t**2 * u(t)")
+        self.assertEqual((t**3).FT(), -j * DiracDelta(f, 3) / (8 * pi**3),
+                         "t**3")
+        self.assertEqual((t * exp(-t) * u(t)).FT(),
+                         1 / (1 + j * 2 * pi * f)**2, "t * exp(-t) * u(t)")
+        self.assertEqual((f * u(f)).IFT(), -j * DiracDelta(t, 1) / (4 * pi) -
+                         1 / (2 * pi * t)**2, "f * u(f)")
+
+        # rampstep(t) uses t * u(t - 1).
+        self.assertEqual(expr('rampstep(t)').FT(), DiracDelta(f) / 2 +
+                         step**2 * (1 - delay), "rampstep(t)")
 
     def test_inverse_fourier_highpass(self):
 

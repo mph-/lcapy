@@ -670,7 +670,7 @@ class LaplaceDomainExpression(LaplaceDomain, Expr):
 
         from .discretetime import z
 
-        scale = dt if self.is_ratio or self.is_undefined else 1
+        scale = 1 if self.is_ratio or self.is_undefined else 1 / dt
 
         return self.subs((3 / dt) * (z**2 - 1) / (z**2 + 4 * z + 1)) * scale
 
@@ -686,10 +686,14 @@ class LaplaceDomainExpression(LaplaceDomain, Expr):
 
         from .discretetime import z
 
-        scale = dt if self.is_ratio or self.is_undefined else 1
-
         zeros, poles, K, undef = self._ratfun.as_ZPK()
-        result = K * scale
+
+        # Each factor (s - p) is approximated by (1 - exp(p * dt) / z) / dt.
+        order = sum(poles.values()) - sum(zeros.values())
+        if not (self.is_ratio or self.is_undefined):
+            order -= 1
+
+        result = K * dt**order
         for zero, num in zeros.items():
             result *= (1 - exp(zero * dt) / z)**num
         for pole, num in poles.items():

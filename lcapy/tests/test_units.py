@@ -154,3 +154,34 @@ class LcapyTester(unittest.TestCase):
         val, unit = as_value_unit(i.expr_with_units)
         self.assertEqual(str(unit), 'A', 'test unit')
         self.assertEqual(val, 7, 'test val')
+
+    def test_abbreviate_units(self):
+
+        saved_show = state.show_units
+        saved_abbrev = state.abbreviate_units
+        try:
+            state.show_units = True
+            v = voltage(2)
+            z = impedance(4)
+
+            state.abbreviate_units = True
+            self.assertEqual(str(v), '2*V')
+            self.assertEqual(v.pretty(), '2\u22c5V')
+            self.assertEqual(v.latex(), r'2 \text{V}')
+            self.assertEqual(v._repr_latex_(), r'$$2 \text{V}$$')
+            self.assertEqual(latex(v.units), r'\text{V}')
+            self.assertEqual(z.latex(), r'4 \Omega')
+
+            state.abbreviate_units = False
+            self.assertEqual(str(v), '2*volt')
+            self.assertEqual(v.pretty(), '2\u22c5volt')
+            self.assertEqual(v.latex(), r'2 \text{volt}')
+            self.assertEqual(v._repr_latex_(), r'$$2 \text{volt}$$')
+            self.assertEqual(latex(v.units), r'\text{volt}')
+            self.assertEqual(z.latex(), r'4 \text{ohm}')
+            self.assertEqual((v**2).latex(), r'4 \text{volt}^{2}')
+            self.assertEqual(latex(uu.elementary_charge),
+                             r'\text{elementary\_charge}')
+        finally:
+            state.show_units = saved_show
+            state.abbreviate_units = saved_abbrev

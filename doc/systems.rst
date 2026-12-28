@@ -87,13 +87,10 @@ The input and output symbols can be changed with the `inputsym` and `outputsym` 
 The response due to intial conditions is found with the `initial_response()` method:
 
    >>> fil.initial_response(('y0', ))
-          ⎛           -a₁⋅t      ⎞
-          ⎜           ──────     ⎟
-          ⎜             a₀       ⎟
-          ⎜δ(t)   a₁⋅ℯ      ⋅u(t)⎟
-   -a₁⋅y₀⋅⎜──── - ───────────────⎟
-          ⎜ a₀            2      ⎟
-          ⎝             a₀       ⎠
+       -a₁⋅t
+       ──────
+         a₀
+   y₀⋅ℯ      ⋅u(t)
 
 
 An LTI filter can also be constructed from its transfer function in

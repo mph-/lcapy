@@ -2,10 +2,18 @@
 Release notes
 =============
 
-V1.27
-=====
+V1.28dev
+========
+
+- Fixes zeropad of a sequence that does not start at n = 0
+
+- Raises an error if an `rcParams` entry is set to a value that is not one of its options
 
 - Fixes simplification of series voltage sources and parallel current sources
+
+
+V1.27
+=====
 
 - Adds Fourier transform for complex conjugates
 

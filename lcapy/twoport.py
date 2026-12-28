@@ -1064,8 +1064,8 @@ class BMatrix(TwoPortMatrix):
         # Perhaps default Ar, Yin, and Zout to 1e-10 to get a reasonable
         # B matrix?
 
-        return cls(((1 / Ar, -1 / (Ar * Yin)),
-                    (-1 / (Ar * Zout), -1 / (Ar * Yin * Zout * (Af * Ar - 1)))))
+        return cls(((Af - Yin * Zout / Ar, Zout / Ar),
+                    (Yin / Ar, -1 / Ar)))
 
     @classmethod
     def current_amplifier(cls, Af, Ar=1e-9, Zin=1e-9, Yout=1e-9):
@@ -1103,8 +1103,8 @@ class BMatrix(TwoPortMatrix):
         # A = lim x->0  [1/x  -0/x]
         #               [0/x   -Af]
 
-        return cls(((1 / Ar, -1 / (Ar * Yout)),
-                    (-1 / (Ar * Zin), -1 / (Ar * Yout * Zin * (Af * Ar - 1)))))
+        return cls(((1 / Ar, -Zin / Ar),
+                    (-Yout / Ar, Zin * Yout / Ar - Af)))
 
     @classmethod
     def voltage_differentiator(cls, Av=1):

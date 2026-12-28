@@ -82,14 +82,18 @@ class LadderNetworkMaker:
             if node == N2p:
                 return parts
 
-    def make(self, N1p, N1m, N2p, N2m):
+    def make(self, N1p, N1m, N2p, N2m, check_load=False):
         """Return two-port unbalanced ladder network or `None` if the netlist
         does not have a ladder topology between the specified nodes.
 
         The input port is defined by the nodes `N1p` and `N1m`.
         The output port is defined by the nodes `N2p` and `N2m`.
 
-        The nodes `N1p` and `N1m` must be the same."""
+        The nodes `N1p` and `N1m` must be the same.
+
+        Components connected behind the output port are ignored.  If
+        `check_load` is True, `None` is returned if they load the
+        output port."""
 
         if self.cct.dependent_sources != []:
             return None
@@ -102,6 +106,12 @@ class LadderNetworkMaker:
 
         if foo == []:
             return None
+
+        if check_load:
+            # The edges of the ladder network have been removed.
+            N2p, N2m = self.cg.canonical_nodes(N2p, N2m)
+            if self.cg.has_path(N2p, N2m):
+                return None
 
         if foo[-1] == []:
             foo = foo[0:-1]
