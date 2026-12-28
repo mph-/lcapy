@@ -15,6 +15,8 @@ V1.28dev
 
 - Fixes mesh analysis for some circuits with parallel components
 
+- Fixes mesh and nodal equations that were shown as `False`
+
 
 V1.27
 =====

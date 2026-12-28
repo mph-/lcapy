@@ -163,3 +163,16 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(self.branch_current(la, 'V1'), current(-7), 'V1.I')
         self.assertEqual(self.branch_current(la, 'R1'), current(5), 'R1.I')
         self.assertEqual(self.branch_current(la, 'R2'), current(2), 'R2.I')
+
+    def test_loop_signs(self):
+        """An equation should not be replaced by False if all its terms have
+        the same sign."""
+
+        for nodes in ('1 0', '0 1'):
+
+            a = Circuit("""
+            V1 %s 10
+            R1 1 0 2""" % nodes)
+
+            eqs = a.loop_analysis().mesh_equations()
+            self.assertNotIn('False', str(eqs), 'V1 ' + nodes)
