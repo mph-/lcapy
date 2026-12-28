@@ -2232,7 +2232,7 @@ optimization.  This is performed by the `estimate()` method.  For example:
     >>> results.params
     {'a': 1.0295857498103738, 'tau': 9.617626581003838}
     >>> results.rmse
-    0.0022484512868559342
+    0.04741783722246233
     >>> vve = results(tv)
     >>> fig, axes = subplots(1)
     >>> axes.plot(tv, vv, '.')
@@ -2251,7 +2251,7 @@ Here's another example using the frequency domain:
     >>> results.params
     {'a': 0.999999482934574, 'tau': 10.000006318373696}
     >>> results.rmse
-    1.3283205831942986e-14
+    1.6299206012528945e-07
 
 The first argument to the `estimate()` method is a NumPy array of values
 for the dependent variable and the second argument is a NumPy array of

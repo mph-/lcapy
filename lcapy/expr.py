@@ -4080,14 +4080,14 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
         >>> results.params
         {'a': 1.000000000048109, 'tau': 9.999999998432187}
         >>> results.rmse
-        3.489526384702217e-22
+        1.8680273994773515e-11
         `
 
         """
 
         from .fitter import fit
 
-        return fit(self, x, y, ranges=ranges, method=method,
+        return fit(self, x, y, ranges=ranges, method=method, Ns=Ns,
                    iterations=iterations, **kwargs)
 
     def force_time(self):
