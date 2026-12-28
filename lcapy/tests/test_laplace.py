@@ -244,3 +244,18 @@ class LcapyTester(unittest.TestCase):
             x = expr(s.sympy**-n)(t, causal=True)
             expected = expr(t.sympy**(n - 1) / gamma(n)) * u(t)
             self.assertEqual(x, expected, 's**-%s' % n)
+
+    def test_inverse_laplace_pure_delay(self):
+        """Check inverse Laplace transforms of delays without poles"""
+
+        self.assertEqual(expr('exp(-s)').ILT(), expr('delta(t - 1)'),
+                         "exp(-s)")
+        self.assertEqual(expr('2 * exp(-3 * s)').ILT(),
+                         expr('2 * delta(t - 3)'), "2 * exp(-3 * s)")
+        self.assertEqual(expr('s * exp(-s)').ILT(), expr('delta(t - 1, 1)'),
+                         "s * exp(-s)")
+        self.assertEqual(expr('1 + exp(-s)').ILT(),
+                         expr('delta(t) + delta(t - 1)'), "1 + exp(-s)")
+
+        x = expr('2 * delta(t - 3) + exp(-t) * u(t)')
+        self.assertEqual(x(s)(t), x, "Round trip")
