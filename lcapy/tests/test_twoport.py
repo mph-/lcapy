@@ -439,6 +439,24 @@ C1 5 6; down=1.5
         cct = Circuit('West.R1 1 2 1\nR2 2 0 1\nR3 2 0 1')
         self.assertEqual(cct.ladder(1, 0, 2, 0).voltage_gain, expr('1 / 3'))
 
+    def test_circuit_to_ladder_cpt_direction(self):
+        """Check that the nodes of a component can be in any order"""
+
+        nets = (('R1 1 2', 'R1 2 1'), ('C1 2 5', 'C1 5 2'),
+                ('L1 5 0', 'L1 0 5'), ('R2 2 3', 'R2 3 2'),
+                ('C2 3 0', 'C2 0 3'), ('R3 3 0', 'R3 0 3'))
+        ladder = Circuit('\n'.join(net[0] for net in nets)).ladder(1, 0, 3, 0)
+
+        for m in range(len(nets)):
+            net = '\n'.join(net[n == m] for n, net in enumerate(nets))
+            self.assertEqual(str(Circuit(net).ladder(1, 0, 3, 0)),
+                             str(ladder), net)
+
+        # The sign of the source or initial condition would be wrong.
+        for net in ('R1 1 2\nV1 5 2 7\nR2 5 0\nR3 2 3\nC1 3 0',
+                    'R1 1 2\nC1 2 0\nR2 2 3\nC2 0 3 1 5'):
+            self.assertIsNone(Circuit(net).ladder(1, 0, 3, 0), net)
+
     def test_ZMatrix_Lsection(self):
         """Check ZMatrix.Lsection"""
 

@@ -114,6 +114,14 @@ class LadderNetworkMaker:
             if self.cg.has_path(N2p, N2m):
                 return None
 
+        for edge in [edge for paths in foo for path in paths for edge in path]:
+            if edge.reverse and not edge.dummy:
+                cpt = self.cct[edge.cpt_name]
+                if cpt.is_source or cpt.has_ic:
+                    # TODO: change the sign of the source or of the
+                    # initial condition.
+                    return None
+
         if foo[-1] == []:
             foo = foo[0:-1]
 
