@@ -62,6 +62,12 @@ class Fitter(object):
 
         return self.expr.subs(defs).evaluate(x)
 
+    def _rmse(self, params, x, y, ranges):
+        """Return root mean squared error."""
+
+        yp = self.model(params, x, ranges)
+        return sqrt((abs(y - yp)**2).mean())
+
     def _optimize_brute(self, x, y, ranges=None, Ns=10, finish='fmin',
                         **kwargs):
 
@@ -94,11 +100,10 @@ class Fitter(object):
 
             return ((y - yp)**2).mean()
 
-        params, rmse, foo, bar = brute(func, oranges, Ns=Ns, args=(),
-                                       finish=finish, full_output=1)
+        params = brute(func, oranges, Ns=Ns, args=(), finish=finish)
 
         defs = self._make_defs(params, ranges)
-        return FitterResult(defs, rmse, self.expr)
+        return FitterResult(defs, self._rmse(params, x, y, ranges), self.expr)
 
     def _optimize_curvefit(self, x, y, ranges=None, method='trf',
                            ftol=1e-14, xtol=1e-14, maxfev=1e5,
@@ -124,8 +129,13 @@ class Fitter(object):
 
         iscomplex = iscomplexobj(y)
 
+        y1 = y
         if iscomplex:
-            y = hstack((y.real, y.imag))
+            y1 = hstack((y.real, y.imag))
+
+        if method == 'lm':
+            # This does not support the bounds.
+            method = 'trf'
 
         def func(x, *params):
 
@@ -134,15 +144,12 @@ class Fitter(object):
                 yp = hstack((yp.real, yp.imag))
             return yp
 
-        params, cov = curve_fit(func, x, y, p0=p0,
-                                bounds=bounds, ftol=ftol, xtol=xtol,
-                                maxfev=maxfev, **kwargs)
-
-        yp = func(x, *params)
-        rmse = ((y - yp)**2).mean()
+        params, cov = curve_fit(func, x, y1, p0=p0,
+                                bounds=bounds, method=method, ftol=ftol,
+                                xtol=xtol, maxfev=maxfev, **kwargs)
 
         defs = self._make_defs(params, ranges)
-        return FitterResult(defs, rmse, self.expr)
+        return FitterResult(defs, self._rmse(params, x, y, ranges), self.expr)
 
     def _optimize_minimize(self, x, y, ranges=None,
                            method='Nelder-Mead', **kwargs):
@@ -173,10 +180,9 @@ class Fitter(object):
         results = minimize(func, x0=p0, bounds=bounds, method=method, **kwargs)
 
         params = results.x
-        rmse = func(params)
 
         defs = self._make_defs(params, ranges)
-        return FitterResult(defs, rmse, self.expr)
+        return FitterResult(defs, self._rmse(params, x, y, ranges), self.expr)
 
     def _optimize1(self, x, y, ranges=None, method='trf', **kwargs):
 
