@@ -353,9 +353,8 @@ class CircuitGraph(object):
             for m in range(len(loop) - 1):
                 cpt = self.component(loop[m + 1], loop[m])
                 cpts.append(cpt)
-            cpt = self.component(loop[-1], loop[0])
-            if cpt is not None:
-                cpts.append(cpt)
+            # This is None for a dummy wire.
+            cpts.append(self.component(loop[-1], loop[0]))
             ret.append(CircuitLoop.from_nodes_cpts(loop, cpts))
 
         return ret

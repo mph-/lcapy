@@ -13,6 +13,8 @@ V1.28dev
 
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
+- Fixes mesh analysis for some circuits with parallel components
+
 
 V1.27
 =====
