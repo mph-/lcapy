@@ -61,15 +61,15 @@ class LcapyTester(unittest.TestCase):
                          True, "Hankel singular values")
         self.assertEqual(ss.eigenvalues, [-1, -2], "eigen values")
 
-    def transfer(self):
+    def test_state_transfer(self):
 
         ss = DTStateSpace(((0, 1), (1, 1)), (1, 1), ((1, 2),), [1])
 
         umin = ss.minimum_energy_input(2, [5, 7], [0, 0])
-        self.assertEqual(umin, [2, 3], "minimum_energy_input")
+        self.assertEqual(umin, Matrix([2, 3]), "minimum_energy_input")
 
         umin = ss.minimum_energy(2, [5, 7], [0, 0])
         self.assertEqual(umin, 13, "minimum_energy")
 
-        xfinal = ss.state_transfer([[2], [3]], xinitial=[0, 0])
-        self.assertEqual(xfinal, [5, 7], "state_transfer")
+        xfinal = ss.state_transfer([[2], [3]], x0=[0, 0])
+        self.assertEqual(xfinal, Matrix([5, 7]), "state_transfer")
