@@ -73,6 +73,7 @@ class Equation(ExprPrint, ExprMisc):
 
         # This should use sympy_equation.Eqn but this only works for
         # Python-3.12.  The Eq class is a hack since it represents
-        # equality.
+        # equality.  Do not evaluate since SymPy converts an equation to
+        # False if there is no solution for positive symbols.
 
-        return Eq(self.lhs.sympy, self.rhs.sympy)
+        return Eq(self.lhs.sympy, self.rhs.sympy, evaluate=False)

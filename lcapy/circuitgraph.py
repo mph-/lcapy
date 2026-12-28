@@ -110,6 +110,25 @@ def add_cpt(G, name, node_name1, node_name2):
         G.add_edge(node_name1, node_name2, name=name)
 
 
+class TwoPortBranch(object):
+    """This represents the input or output branch of a two-port component.
+    `name` is the branch name, for example, TF1_in_ or TF1_out_."""
+
+    def __init__(self, twoport, name):
+
+        self.twoport = twoport
+        self.name = name
+        self.is_output = name.endswith('_out_')
+        if self.is_output:
+            self.nodes = twoport.nodes[0:2]
+        else:
+            self.nodes = twoport.nodes[2:4]
+
+    def __repr__(self):
+
+        return "%s('%s')" % (self.__class__.__name__, self.name)
+
+
 class CircuitGraph(object):
 
     @classmethod
@@ -218,6 +237,14 @@ class CircuitGraph(object):
 
         loops = nx.cycle_basis(self.UG)
 
+        # A shorted component with a dummy node has edges in both
+        # directions.  These are merged in the undirected graph so add
+        # the loop here.  Note, the graph returned by tree() is undirected.
+        if self.G.is_directed():
+            for node1, node2 in self.G.edges():
+                if node2.startswith('*') and self.G.has_edge(node2, node1):
+                    loops.append([node1, node2])
+
         # Sort list of loops with longest loops first.
         loops = list(reversed(sorted(loops, key=len)))
 
@@ -309,7 +336,7 @@ class CircuitGraph(object):
         for loop in loops:
             foo = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 if cpt is not None:
                     # There are no components for split nodes
                     foo.append(cpt)
@@ -351,11 +378,10 @@ class CircuitGraph(object):
         for loop in self.basis_loops():
             cpts = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 cpts.append(cpt)
-            cpt = self.component(loop[-1], loop[0])
-            if cpt is not None:
-                cpts.append(cpt)
+            # This is None for a dummy wire.
+            cpts.append(self.component(loop[-1], loop[0]))
             ret.append(CircuitLoop.from_nodes_cpts(loop, cpts))
 
         return ret
@@ -428,20 +454,27 @@ class CircuitGraph(object):
         Note, the way the graph is constructed there is only
         a single component between nodes since dummy nodes are
         added if there are components in parallel.
+
+        A TwoPortBranch is returned for a branch of a two-port component.
         """
 
         node1 = self._check_node(node1)
         node2 = self._check_node(node2)
 
-        UG = self.UG
-
-        try:
-            name = UG.get_edge_data(node1, node2)['name']
-        except TypeError:
+        # Prefer the specified direction since a shorted component with a
+        # dummy node has edges in both directions.
+        edge = (self.G.get_edge_data(node1, node2) or
+                self.G.get_edge_data(node2, node1))
+        if edge is None:
             return None
 
+        name = edge['name']
         if name.startswith('W'):
             return None
+        for suffix in ('_in_', '_out_'):
+            if name.endswith(suffix):
+                twoport = self.cct.elements[name[:-len(suffix)]]
+                return TwoPortBranch(twoport, name)
         return self.cct.elements[name]
 
     def loops_for_cpt(self, elt):
