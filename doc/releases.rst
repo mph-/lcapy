@@ -5,6 +5,8 @@ Release notes
 V1.28dev
 ========
 
+- Fixes sample delays in discrete-time filters created from zeros and poles
+
 - Fixes zeropad of a sequence that does not start at n = 0
 
 - Raises an error if an `rcParams` entry is set to a value that is not one of its options
