@@ -956,6 +956,33 @@ R2 3 0 1""")
 
         self.assertEqual(a.is_connected, False, "not is_connected")
 
+    def test_not_invertible(self):
+        """Check the error if a circuit cannot be solved"""
+
+        a = Circuit('V1 1 0 8\nR1 1 0 2\nR2 2 3 5')
+        with self.assertRaisesRegex(ValueError, 'There is no path to node 0'):
+            a[1].V
+
+        a = Circuit('V1 1 0 ac 8\nV2 1 0 ac 3\nR1 1 0 2')
+        with self.assertRaisesRegex(ValueError, 'loop of voltage sources'):
+            a[1].V
+
+        # The capacitor voltage is not a state variable since it is
+        # the voltage of the source.
+        a = Circuit('V1 1 0 {v(t)}\nC1 1 0\nR1 1 0')
+        with self.assertRaisesRegex(ValueError, 'State-space analysis failed'):
+            a.state_space()
+
+    def test_params_shunt(self):
+        """Check A and B-parameters that are found from the Z-parameters"""
+
+        a = Circuit('R1 1 0 5\nW 1 2')
+
+        self.assertEqual(a.Aparams(1, 0, 2, 0),
+                         Shunt(R(5)).Aparams, "Aparams")
+        self.assertEqual(a.Bparams(1, 0, 2, 0),
+                         Shunt(R(5)).Bparams, "Bparams")
+
     def test_netlist_subs(self):
         """Test netlist subs"""
 
