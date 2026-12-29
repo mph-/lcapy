@@ -1704,7 +1704,7 @@ class TwoPort(Network, TwoPortMixin):
 
     @property
     def V2g(self):
-        return self.V2b - LaplaceDomainVoltage(self._B21 / self._B22 * self.I2b)
+        return self.V2b - LaplaceDomainVoltage(self._B12 / self._B22 * self.I2b)
 
     @property
     def V1h(self):
@@ -1712,7 +1712,7 @@ class TwoPort(Network, TwoPortMixin):
 
     @property
     def I2h(self):
-        return LaplaceDomainCurrent(-self.V2b * self._B21 / self._B11) - self.I2b
+        return LaplaceDomainCurrent(self.V2b * self._B21 / self._B11) - self.I2b
 
     @property
     def I1y(self):
@@ -2326,7 +2326,7 @@ class TwoPortBModel(TwoPort):
 
     @property
     def I2h(self):
-        return LaplaceDomainCurrent(-self.V2b * self._B21 / self._B11) - self.I2b
+        return LaplaceDomainCurrent(self.V2b * self._B21 / self._B11) - self.I2b
 
     @property
     def I1y(self):
@@ -2495,7 +2495,7 @@ class TwoPortGModel(TwoPort):
         """Return V2b"""
 
         # return self._V2g - LaplaceDomainVoltage(self._I1g / self.Gparams._G12)
-        return self._V2g - LaplaceDomainVoltage(self._I1g * self.B21)
+        return self._V2g - LaplaceDomainVoltage(self._I1g * self.B12)
 
     @property
     def I2b(self):
@@ -2603,7 +2603,7 @@ class TwoPortHModel(TwoPort):
     def I2b(self):
         """Return I2b"""
 
-        return LaplaceDomainCurrent(-self.H22 / self.H12 * self.V1h) - self.I2h
+        return LaplaceDomainCurrent(self.H22 / self.H12 * self.V1h) - self.I2h
 
     @property
     def V1h(self):

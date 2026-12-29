@@ -549,3 +549,51 @@ C1 5 6; down=1.5
             # I1 / V2 for V1 = 0 is Y12 = -Z12 / det(Z)
             self.assertEqual(params.reverse_transadmittance.sympy, Rational(-2, 29),
                              "%s reverse_transadmittance" % name)
+
+    # Sources of the two-port models for R1 1 2 2; V1 2 3 s 5; R2 3 0 3;
+    # R3 3 5 7; V2 5 4 s 11.  This is described by
+    # V1 = 5 * I1 + 3 * I2 + 5 and V2 = 3 * I1 + 10 * I2 - 11.
+    model_sources = {'A': (Rational(70, 3), Rational(11, 3)),
+                     'B': (Rational(-83, 3), Rational(5, 3)),
+                     'G': (-1, -14),
+                     'H': (Rational(83, 10), Rational(11, 10)),
+                     'Y': (Rational(-83, 41), Rational(70, 41)),
+                     'Z': (5, -11)}
+
+    def test_model_sources(self):
+        """Check the sources when converting between two-port models"""
+
+        from lcapy import twoport
+
+        Z = twoport.ZMatrix(((5, 3), (3, 10)))
+
+        for name1, sources1 in self.model_sources.items():
+            cls = getattr(twoport, 'TwoPort%sModel' % name1)
+            tp = cls(getattr(Z, name1 + 'params'), None, None, None,
+                     *sources1)
+            for name2, sources2 in self.model_sources.items():
+                tp2 = getattr(tp, name2 + 'model')
+                self.assertEqual(tuple(x.sympy for x in tp2.sources),
+                                 sources2, '%s -> %s' % (name1, name2))
+
+    def test_circuit_twoport_sources(self):
+        """Check the sources of the two-port models of a circuit"""
+
+        cct = Circuit("""
+R1 1 2 2
+V1 2 3 s 5
+R2 3 0 3
+R3 3 5 7
+V2 5 4 s 11""")
+
+        for name, sources in self.model_sources.items():
+            tp = cct.twoport(1, 0, 4, 0, model=name)
+            self.assertEqual(tuple(x.sympy for x in tp.sources), sources,
+                             name)
+
+    def test_circuit_Tparams(self):
+        """Check Tparams for a circuit"""
+
+        cct = Circuit('R1 1 2 2\nR2 2 0 3\nR3 2 3 7')
+        self.assertEqual(cct.Tparams(1, 0, 3, 0).Zparams.simplify(),
+                         cct.Zparams(1, 0, 3, 0), "Tparams")
