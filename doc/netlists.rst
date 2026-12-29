@@ -64,8 +64,6 @@ The general form of a netlist component definition is::
 If no arguments are specified then the component value is assigned a
 symbolic name specified by `component-name`.
 
-
-
 The attributes are primarily for controlling the appearance of the schematic.  The attribute `nosim` is used to ignore the component for electrical analysis.
 
 Arguments containing delimiters (space, tab, comma, left bracket,
@@ -827,6 +825,8 @@ Each Component object has a number of attributes, including:
 
 - `i` time-domain current through component
 
+- `p` instantaneous component power.  With the passive sign convention this is positive if power flows into the component and negative if power flows out of the component
+
 Lcapy supports different :ref:`current_sign_convention` s.
 
 Note, the above attributes are influenced by other components in the
@@ -1024,8 +1024,7 @@ Lcapy supports three current sign conventions:
 
 - passive
 
-Current flows into the positive node.   This is the most common convention.
-However, note, the current of a source is negative:
+Current flows into the positive node and out the negative node.   This is the most common convention.  However, note, the current of a source is negative:
 
     >>> a = Circuit("""
     ... I1 1 0

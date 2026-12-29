@@ -54,6 +54,25 @@ class LcapyTester(unittest.TestCase):
         # Since there are no sources, the admittance is in the s-domain
         # self.assertEqual(a.ac().C1.B, admittance('-omega * C1'), "B incorrect")
 
+    def test_voltage_divider(self):
+        """Check voltage divider
+
+        """
+        a = Circuit("""
+V 1 0
+R1 1 2
+R2 2 0""")
+
+        self.assertEqual2(a.V.v, voltage('V'), "Voltage across V")
+        self.assertEqual2(a.R1.v, voltage('V * R1 / (R1 + R2)'), "Voltage across R1")
+        self.assertEqual2(a.R2.v, voltage('V * R2 / (R1 + R2)'), "Voltage across R2")
+        self.assertEqual2(a.V.i, current('-V / (R1 + R2)'), "Current through V")
+        self.assertEqual2(a.R1.i, current('V / (R1 + R2)'), "Current through R1V")
+        self.assertEqual2(a.R2.i, current('V / (R1 + R2)'), "Current through R2V")
+        self.assertEqual2(a.V.p, expr('-V ** 2 / (R1 + R2)'), "Power for V")
+        self.assertEqual2(a.R1.p + a.R2.p, expr('V ** 2 / (R1 + R2)'), "Power for R1 and R2")
+
+
     def test_VRC1(self):
         """Check VRC circuit
 
