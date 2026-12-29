@@ -210,12 +210,13 @@ class NoiseExpression(Expr):
 
         fs = 1 / td[0]
         vf = arange(N // 2 + 1) * fs / N
-        Sn = self(f).evaluate(vf)
+        asd = self(f).evaluate(vf)
 
         x = random.randn(N)
         X = fft.rfft(x)
 
-        Y = X * sqrt(Sn * fs / 2)
+        # x has unit variance and so has a one-sided PSD of 2 / fs.
+        Y = X * asd * sqrt(fs / 2)
         y = fft.irfft(Y)
         return y
 
