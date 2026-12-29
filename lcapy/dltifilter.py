@@ -52,7 +52,7 @@ class DLTIFilter(object):
 
     @classmethod
     def from_ZPK(cls, Z, P, K=1):
-        """Create LTIFilter given transfer function in zero-pole-gain form
+        """Create DLTIFilter given transfer function in zero-pole-gain form
         where `Z` is a list of zeroes, `P` is a list of poles, and `K`
         is a constant."""
 
@@ -71,6 +71,10 @@ class DLTIFilter(object):
             D *= (z - p)
         a = D.coeffs()
 
+        # Divide both polynomials by the same power of z.
+        size = max(len(a), len(b))
+        a = [0] * (size - len(a)) + list(a)
+        b = [0] * (size - len(b)) + list(b)
         return cls(b, a)
 
     @classmethod

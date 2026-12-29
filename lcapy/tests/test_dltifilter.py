@@ -29,3 +29,15 @@ class LcapyTester(unittest.TestCase):
                        for m in range(4))
         H = fil.frequency_response().subs(f, 1).subs(dt, 0.1)
         self.assertAlmostEqual(complex(H.evaluate()), expected)
+
+    def test_from_ZPK_preserves_delay(self):
+        pole = expr(1) / 2
+        fil = DLTIFilter.from_ZPK([], [pole])
+        self.assertEqual(fil.transfer_function(), 1 / (z - pole))
+        self.assertEqual(fil.impulse_response().evaluate([0, 1, 2]).tolist(),
+                         [0, 1, 0.5])
+
+    def test_from_ZPK_preserves_advance(self):
+        pole = expr(1) / 2
+        fil = DLTIFilter.from_ZPK([0, 0], [pole], K=2)
+        self.assertEqual(fil.transfer_function(), 2 * z**2 / (z - pole))
