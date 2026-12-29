@@ -22,6 +22,9 @@ import sympy as sym
 class DTStateSpace(StateSpaceBase):
     """Discrete-time linear time-invariant state space model."""
 
+    # Value of z at dc.
+    _dc = 1
+
     @property
     def u(self):
         """Input vector."""

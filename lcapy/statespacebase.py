@@ -537,7 +537,7 @@ class StateSpaceBase(object):
         `method` can be `'truncate'` or `'matchdc'`.
         """
 
-        from numpy import arange, array, bool_, hstack, linalg
+        from numpy import arange, bool_
 
         if isinstance(elim_states[0], (bool, bool_)):
             elim_states = arange(self.Nx)[elim_states]
@@ -550,19 +550,10 @@ class StateSpaceBase(object):
             if i not in melim:
                 mkeep.append(i)
 
-        # A1 is a matrix of all columns of A to keep
-        A1 = self.A[:, mkeep[0]]
-        for i in mkeep[1:]:
-            A1 = hstack((A1, self.A[:, i]))
-        A11 = A1[mkeep, :]
-        A21 = A1[melim, :]
-
-        # A2 is a matrix of all columns of A to eliminate
-        A2 = self.A[:, melim[0]]
-        for i in melim[1:]:
-            A2 = hstack((A2, self.A[:, i]))
-        A12 = A2[mkeep, :]
-        A22 = A2[melim, :]
+        A11 = self.A[mkeep, mkeep]
+        A12 = self.A[mkeep, melim]
+        A21 = self.A[melim, mkeep]
+        A22 = self.A[melim, melim]
 
         C1 = self.C[:, mkeep]
         C2 = self.C[:, melim]
@@ -576,7 +567,9 @@ class StateSpaceBase(object):
             Cr = C1
             Dr = D
         elif method == 'matchdc':
-            A22I = linalg.inv(A22)
+            # At dc, the eliminated states x2 are constant and so
+            # x2 = -A22I * (A21 * x1 + B2 * u).
+            A22I = (A22 - self._dc * sym.eye(len(melim))).inv()
 
             Ar = A11 - A12 * A22I * A21
             Br = B1 - A12 * A22I * B2
@@ -588,18 +581,12 @@ class StateSpaceBase(object):
 
         x = self._x
         x0 = self._x0
-        u = self._u
-        y = self._y
         if x is not None:
-            x = array(x)[mkeep]
+            x = x[mkeep, :]
         if x0 is not None:
-            x0 = array(x0)[mkeep]
-        if u is not None:
-            u = array(u)[mkeep]
-        if y is not None:
-            y = array(y)[mkeep]
+            x0 = x0[mkeep, :]
 
-        return self.__class__(Ar, Br, Cr, Dr, u, y, x, x0)
+        return self.__class__(Ar, Br, Cr, Dr, self._u, self._y, x, x0)
 
     def balance_reduce(self, threshold, method='truncate'):
         """Perform balanced model reduction where the states with hankel

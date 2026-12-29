@@ -11,6 +11,8 @@ V1.28dev
 
 - Fixes simplification of series voltage sources and parallel current sources
 
+- Fixes state space `reduce()` with the `matchdc` method or with named inputs and outputs
+
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
 - Adds ideal transformers to mesh analysis

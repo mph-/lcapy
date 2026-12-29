@@ -150,6 +150,52 @@ class LcapyTester(unittest.TestCase):
                          True, "Hankel singular values")
         self.assertEqual(ss.eigenvalues, [-1, -2], "eigen values")
 
+    def test_reduce(self):
+        """Check reduction of a state space model created from a circuit"""
+
+        a = Circuit("""
+        V1 1 0 {v(t)}
+        R1 1 2
+        C1 2 0 C1 v1
+        R2 2 3
+        C2 3 0 C2 v2""")
+
+        ss = a.state_space(node_voltages=['2'], branch_currents=['R1'])
+
+        ss1 = ss.reduce([1])
+        self.assertEqual(ss1.A[0], expr('-1 / (C1 * R1) - 1 / (C1 * R2)'),
+                         "truncate A")
+
+        # With a constant voltage across C2, there is no current
+        # through R2.  This leaves R1 and C1.
+        ss2 = ss.reduce([1], method='matchdc')
+        self.assertEqual(ss2.A[0], expr('-1 / (C1 * R1)'), "matchdc A")
+        self.assertEqual(ss2.B[0], expr('1 / (C1 * R1)'), "matchdc B")
+
+        for ssr in (ss1, ss2):
+            self.assertEqual(ssr.x, ss.x[0:1, :], "x")
+            self.assertEqual(ssr.x0, ss.x0[0:1, :], "x0")
+            self.assertEqual(ssr.u, ss.u, "u")
+            self.assertEqual(ssr.y, ss.y, "y")
+
+    def test_reduce_matchdc(self):
+        """Check matchdc reduction does not change the dc gain"""
+
+        from lcapy.discretetime import z
+
+        A = ((-3, 1, 2), (1, -4, 1), (0, 2, -5))
+        B = ((1, 0), (2, 1), (0, 3))
+        C = ((1, 2, 3), )
+        D = ((0, 1), )
+
+        for cls, var, dc in ((StateSpace, s, 0), (DTStateSpace, z, 1)):
+            ss = cls(A, B, C, D)
+            gain = ss.G.subs(var, dc)
+            for elim_states in ([0], [2], [0, 1], [False, True, True]):
+                ssr = ss.reduce(elim_states, method='matchdc')
+                self.assertEqual(ssr.G.subs(var, dc), gain,
+                                 '%s %s' % (cls.__name__, elim_states))
+
     def test_from_ba(self):
         """Check from_ba gives the same result as from_transfer_function_coeffs"""
 
