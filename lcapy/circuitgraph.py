@@ -74,11 +74,23 @@ class Edges(list):
 
 class Edge:
 
-    def __init__(self, from_node, to_node, cpt_name):
+    def __init__(self, from_node, to_node, cpt_name, reverse=False):
 
         self.from_node = from_node
         self.to_node = to_node
         self.cpt_name = cpt_name
+        # True if the edge goes from the second node of the component
+        # to the first one.
+        self.reverse = reverse
+
+    @property
+    def dummy(self):
+        """Return True for the dummy wire at a dummy node, for example
+        for W0 at *0."""
+
+        return self.cpt_name in [node.replace('*', 'W') for node in
+                                 (self.from_node, self.to_node)
+                                 if node.startswith('*')]
 
     def __str__(self):
 
@@ -429,17 +441,22 @@ class CircuitGraph(object):
     def node_edges(self, node):
         """Return list of edges connected to specified node."""
 
+        node = str(node)
         edges = Edges()
 
         for node1, edge in self.node_edges1(node).items():
-            edges.append(Edge(node, node1, edge['name']))
+            reverse = not self.G.has_edge(node, node1)
+            edges.append(Edge(node, node1, edge['name'], reverse))
         return edges
 
     def remove_edges(self, edges):
 
         G = self.G
         for edge in edges:
-            G.remove_edge(edge.from_node, edge.to_node)
+            if edge.reverse:
+                G.remove_edge(edge.to_node, edge.from_node)
+            else:
+                G.remove_edge(edge.from_node, edge.to_node)
 
     def _check_node(self, node):
 
@@ -742,7 +759,7 @@ class CircuitGraph(object):
             node = edge.to_node
 
             # Give up if detect weird cpt such as SP.
-            if len(self.cct[edge.cpt_name].nodes) > 2:
+            if not edge.dummy and len(self.cct[edge.cpt_name].nodes) > 2:
                 return Path()
 
             if node == quit_node:
@@ -753,6 +770,10 @@ class CircuitGraph(object):
             if node == dest_node:
                 return path
 
+            # Give up if this is a loop.
+            if node == path[0].from_node:
+                return Path()
+
             next_edges = self.node_edges(node)
             if self.debug:
                 print('next: ' + ', '.join([str(e) for e in next_edges]))
@@ -760,9 +781,11 @@ class CircuitGraph(object):
                 if dest_node is None:
                     return path
                 return Path()
-            edge = next_edges[0]
-            if edge.from_node == node:
+            # One of the two edges goes back.
+            if next_edges[0].to_node == edge.from_node:
                 edge = next_edges[1]
+            else:
+                edge = next_edges[0]
             path.append(edge)
 
     def map_nodes(self, *node_names):

@@ -55,7 +55,8 @@ class LadderNetworkMaker:
                 edge = edges[0]
 
                 path = self.cg.series_path(edge, None, N2p)
-                if path == []:
+                # The common node is not part of a series path.
+                if path == [] or path.has_node(N2m):
                     return []
                 if self.debug:
                     print('series: ' + str(path))
@@ -113,6 +114,14 @@ class LadderNetworkMaker:
             if self.cg.has_path(N2p, N2m):
                 return None
 
+        for edge in [edge for paths in foo for path in paths for edge in path]:
+            if edge.reverse and not edge.dummy:
+                cpt = self.cct[edge.cpt_name]
+                if cpt.is_source or cpt.has_ic:
+                    # TODO: change the sign of the source or of the
+                    # initial condition.
+                    return None
+
         if foo[-1] == []:
             foo = foo[0:-1]
 
@@ -124,7 +133,7 @@ class LadderNetworkMaker:
             pars = []
             for q in p:
                 cpts = [
-                    self.cct[q1.cpt_name].cpt for q1 in q if q1.cpt_name[0] != 'W']
+                    self.cct[q1.cpt_name].cpt for q1 in q if not q1.dummy]
                 if len(cpts) != 1:
                     cpt = Ser(*cpts)
                 else:

@@ -1468,6 +1468,32 @@ V2 3 0 ac
         self.assertEqual(cct1.transfer(1, 0, 3, 0).simplify(),
                          cct2.transfer(1, 0, 3, 0).simplify())
 
+    def test_transfer_ladder_with_feedback(self):
+        """Check that the search for a ladder network ends"""
+
+        cct = Circuit('R1 1 2 1\nC1 2 0 1\nR2 2 3 1\nC2 3 0 1\n'
+                      'R3 3 4 1\nC3 4 1 1')
+        H = (s**2 + 3 * s + 1) / (s**3 + 5 * s**2 + 6 * s + 1)
+        self.assertEqual(cct.transfer(1, 0, 3, 0).simplify(), H.simplify())
+
+    def test_transfer_not_a_ladder(self):
+        """Check networks that are not a ladder network"""
+
+        # Node 6 is only connected to ground.
+        cct = Circuit('R1 1 2 1\nR2 2 0 1\nR3 3 0 1\nR4 4 3 1\n'
+                      'R5 5 4 1\nR6 6 5 1')
+        self.assertEqual(cct.transfer(1, 0, 6, 0), 0)
+
+        # The killed voltage source shorts node 3.
+        cct = Circuit('R1 1 2 1\nC1 2 0 1\nR2 2 3 1\nV1 3 0 7\n'
+                      'R3 3 4 1\nR4 4 0 1')
+        self.assertEqual(cct.transfer(1, 0, 4, 0), 0)
+
+        # A capacitor of 0 F is an open circuit.
+        cct = Circuit('R1 1 2 1\nR2 2 0 1\nC1 2 3 0\nR3 3 4 1\n'
+                      'R4 4 0 1\nR5 4 0 1')
+        self.assertEqual(cct.transfer(1, 0, 4, 0), 0)
+
     def test_annotate_deprecated(self):
         """Check the deprecated annotate_voltage and annotate_current"""
 
