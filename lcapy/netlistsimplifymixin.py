@@ -11,7 +11,58 @@ from collections import OrderedDict
 
 class NetlistSimplifyMixin:
 
-    def _do_simplify_combine(self, string, subset, net,
+    def _series_polarity(self, aset):
+        """Return dict of the polarities of the components in series, 1 or -1.
+        Two components with the same polarity point in the same direction."""
+
+        elements = self.cg.cct.elements
+        nodes = {name: elements[name].node_names[0:2] for name in aset}
+
+        # Start with any component and follow the others from both its ends.
+        first = next(iter(nodes))
+        polarity = {first: 1}
+        for sign, node in ((1, nodes[first][1]), (-1, nodes[first][0])):
+            found = True
+            while found:
+                found = False
+                for name, (node1, node2) in nodes.items():
+                    if name in polarity or node not in (node1, node2):
+                        continue
+                    found = True
+                    if node == node1:
+                        polarity[name] = sign
+                        node = node2
+                    else:
+                        polarity[name] = -sign
+                        node = node1
+                    break
+        return polarity
+
+    def _parallel_polarity(self, aset):
+        """Return dict of the polarities of the components in parallel, 1 or -1.
+        Two components with the same polarity point in the same direction."""
+
+        elements = self.cg.cct.elements
+        nodes = {name: elements[name].node_names[0] for name in aset}
+        first = next(iter(nodes))
+        return {name: 1 if node == nodes[first] else -1
+                for name, node in nodes.items()}
+
+    def _source_subsets(self, subset):
+        """Split set of source names into subsets that can be combined.  These have
+        sources of the same kind that only differ in value, for example, ac
+        sources with the same phase and frequency."""
+
+        subsets = {}
+        for name in subset:
+            cpt = self.elements[name]
+            # There are no args for kinds that cannot be analysed, say sin.
+            if cpt.cpt.args != ():
+                key = (cpt.keyword[1], ) + tuple(cpt.cpt.args[1:])
+                subsets.setdefault(key, set()).add(name)
+        return [subset1 for subset1 in subsets.values() if len(subset1) > 1]
+
+    def _do_simplify_combine(self, string, subset, net, polarity,
                              explain=False, add=False, series=False):
 
         if explain:
@@ -19,10 +70,17 @@ class NetlistSimplifyMixin:
 
         subset_list = list(subset)
 
+        # The combined component has the direction of the first component.
+        signs = {name: polarity[name] * polarity[subset_list[0]]
+                 for name in subset_list}
+
         if add:
             total = expr(0)
             for name in subset_list:
-                total += expr(self.elements[name].cpt.args[0])
+                value = expr(self.elements[name].cpt.args[0])
+                if self.elements[name].type in ('V', 'I'):
+                    value *= signs[name]
+                total += value
         else:
             total = expr(0)
             for name in subset_list:
@@ -35,10 +93,17 @@ class NetlistSimplifyMixin:
         ic = None
         name = subset_list[0]
         elt = self.elements[name]
-        if elt.cpt.has_ic:
-            ic = expr(0)
-            for name1 in subset_list:
-                ic += expr(self.elements[name1].cpt.args[1])
+        ic_names = [name1 for name1 in subset_list
+                    if self.elements[name1].has_ic]
+        if ic_names != []:
+            if add:
+                # Inductors in series have the same current and capacitors in
+                # parallel have the same voltage, see _check_ic.
+                ic = expr(elt.cpt.args[1])
+            else:
+                ic = expr(0)
+                for name1 in ic_names:
+                    ic += expr(self.elements[name1].cpt.args[1]) * signs[name1]
 
             if explain:
                 print('%s combined IC = %s' % (subset, ic))
@@ -66,7 +131,7 @@ class NetlistSimplifyMixin:
 
         return True
 
-    def _check_ic(self, subset):
+    def _check_ic(self, subset, polarity):
 
         subset = subset.copy()
         name = subset.pop()
@@ -80,9 +145,9 @@ class NetlistSimplifyMixin:
                 okay = False
         if not has_ic:
             return okay
-        ic = self.elements[name].cpt.args[1]
+        ic = expr(self.elements[name].cpt.args[1]) * polarity[name]
         for name1 in subset:
-            if self.elements[name1].cpt.args[1] != ic:
+            if expr(self.elements[name1].cpt.args[1]) * polarity[name1] != ic:
                 warn('Incompatible initial conditions for %s and %s' %
                      (name, name1))
                 okay = False
@@ -95,19 +160,27 @@ class NetlistSimplifyMixin:
         changed = False
 
         for aset in net.in_series():
+            polarity = self._series_polarity(aset)
             aset -= skip
             subsets = net._find_combine_subsets(aset)
             for k, subset in subsets.items():
                 if k == 'I':
                     warn('Netlist has current sources in series: %s' % subset)
-                elif k in ('R', 'NR', 'L', 'V', 'Z'):
-                    if k == 'L' and not self._check_ic(subset):
+                elif k == 'V':
+                    for subset1 in self._source_subsets(subset):
+                        changed |= self._do_simplify_combine('Can add in series: %s',
+                                                             subset1, net, polarity,
+                                                             explain, True, True)
+                elif k in ('R', 'NR', 'L', 'Z'):
+                    if k == 'L' and not self._check_ic(subset, polarity):
                         continue
                     changed |= self._do_simplify_combine('Can add in series: %s',
-                                                         subset, net, explain, True, True)
+                                                         subset, net, polarity,
+                                                         explain, True, True)
                 elif k in ('C', 'Y'):
                     changed |= self._do_simplify_combine('Can combine in series: %s',
-                                                         subset, net, explain, False, True)
+                                                         subset, net, polarity,
+                                                         explain, False, True)
                 else:
                     raise RuntimeError('Internal error')
 
@@ -119,19 +192,27 @@ class NetlistSimplifyMixin:
         changed = False
 
         for aset in net.in_parallel():
+            polarity = self._parallel_polarity(aset)
             aset -= skip
             subsets = net._find_combine_subsets(aset)
             for k, subset in subsets.items():
                 if k == 'V':
                     warn('Netlist has voltage sources in parallel: %s' % subset)
+                elif k == 'I':
+                    for subset1 in self._source_subsets(subset):
+                        changed |= self._do_simplify_combine('Can add in parallel: %s',
+                                                             subset1, net, polarity,
+                                                             explain, True, False)
                 elif k in ('R', 'NR', 'L', 'Z'):
                     changed |= self._do_simplify_combine('Can combine in parallel: %s',
-                                                         subset, net, explain, False, False)
-                elif k in ('C', 'Y', 'I'):
-                    if k == 'C' and not self._check_ic(subset):
+                                                         subset, net, polarity,
+                                                         explain, False, False)
+                elif k in ('C', 'Y'):
+                    if k == 'C' and not self._check_ic(subset, polarity):
                         continue
                     changed |= self._do_simplify_combine('Can add in parallel: %s',
-                                                         subset, net, explain, True, False)
+                                                         subset, net, polarity,
+                                                         explain, True, False)
                 else:
                     raise RuntimeError('Internal error')
 
@@ -379,6 +460,13 @@ class NetlistSimplifyMixin:
 
         if ignore is not None:
             skip = skip.union(set(ignore))
+
+        # Keep the components that other components refer to by name.
+        for elt in self._elements.values():
+            if elt.is_current_controlled:
+                skip.add(elt.args[0])
+            elif elt.is_mutual_coupling:
+                skip.update((elt.Lname1, elt.Lname2))
 
         # Perhaps use num cpts?
         if passes == 0:

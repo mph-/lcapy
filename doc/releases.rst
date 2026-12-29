@@ -11,6 +11,14 @@ V1.28dev
 
 - Fixes simplification of series voltage sources and parallel current sources
 
+- Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
+
+- Adds ideal transformers to mesh analysis
+
+- Fixes mesh analysis for some circuits with parallel or shorted components
+
+- Fixes mesh and nodal equations that were shown as `False`
+
 
 V1.27
 =====

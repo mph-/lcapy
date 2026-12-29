@@ -147,13 +147,23 @@ class NetlistOpsMixin:
         if any(elt.type == 'RV' for elt in self.elements.values()):
             return None
 
+        from sympy import nan, zoo
         from lcapy.laddernetworkmaker import LadderNetworkMaker
 
         def make_ladder(cct):
+            # Killing a source can change the topology.
+            if cct.independent_sources != []:
+                return None
+
             # Components connected behind the output port change its
             # open-circuit voltage but not its short-circuit current.
             lm = LadderNetworkMaker(cct)
-            return lm.make(N1p, N1m, N2p, N2m, check_load=voltage_output)
+            ladder = lm.make(N1p, N1m, N2p, N2m, check_load=voltage_output)
+
+            # A component with a value of 0 can be an open or short circuit.
+            if ladder is not None and ladder.Bparams.has(nan, zoo):
+                return None
+            return ladder
 
         new = self.expand()
 

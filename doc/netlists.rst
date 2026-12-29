@@ -97,7 +97,7 @@ Here's a list of the known components that can be used for circuit
 simulation (additional components can be drawn, see
 :ref:`schematic-components`):
 
-- Arbitrary voltage source:
+- Arbitrary voltage source
 
    `Vname Np Nm Vexpr`
 
@@ -260,7 +260,7 @@ simulation (additional components can be drawn, see
 
    `Hname Np Nm control H`
 
-- Ideal transformer (this even works at DC!) with Np primary turns and Ns secondary turns:
+- Ideal transformer (this even works at DC!) with Np primary turns and Ns secondary turns
 
    `TFname Nsp Nsm Npp Npm [Ns=1] [Np=1]`
 
@@ -312,7 +312,7 @@ simulation (additional components can be drawn, see
 
 The activation-time argument defaults to zero.
 
-- Two-port:
+- Two-port
 
    `TPname Np Nm Nip Nim A A11 A12 A21 A22 V1a I1a`
 

@@ -70,3 +70,16 @@ class LcapyTester(unittest.TestCase):
         B = cg.cycle_matrix
         self.assertEqual(B, Matrix(((1, -1, 1, 1, 0), (0, 0, 0, -1, 1))),
                          "cycle_matrix")
+
+    def test_series_path(self):
+        """Test series_path"""
+
+        cg = CircuitGraph.from_circuit(Circuit('R1 1 2\nR2 3 2\nR3 0 3'))
+        edge = cg.node_edges(1)[0]
+        self.assertEqual(str(cg.series_path(edge, '0')),
+                         '1->2 : R1, 2->3 : R2, 3->0 : R3')
+
+        # There is no end in a loop.
+        cg = CircuitGraph.from_circuit(Circuit('R1 1 2\nR2 2 0\nR3 0 1'))
+        edge = cg.node_edges(1)[0]
+        self.assertEqual(cg.series_path(edge, None), [])

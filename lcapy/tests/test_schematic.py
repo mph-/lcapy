@@ -125,3 +125,126 @@ R7 7 8; right=2, fixed""")
         self.assertEqual(nodes['6'].pos.x, 6, '6 x')
         self.assertEqual(nodes['7'].pos.x, 4, '7 x')
         self.assertEqual(nodes['8'].pos.x, 8, '8 x')
+
+    def test_mutual_coupling_side_by_side(self):
+
+        sch = Circuit("""
+V 1 0; down
+R1 1 2; right
+L1 2 0_2; down
+W 0 0_2; right
+L2 3 0_3; down
+R2 3 4; right
+R3 4 0_4; down
+W 0_3 0_4; right
+K1 L1 L2 0.5""").sch
+        s = sch._tikz_draw()
+        nodes = sch.nodes
+
+        self.assertEqual(nodes['2'].pos.x, 2, '2 x')
+        self.assertEqual(nodes['3'].pos.x, 2.8, '3 x')
+        self.assertEqual(nodes['2'].pos.y, nodes['3'].pos.y, '3 y')
+        self.assertEqual(nodes['0_2'].pos.y, nodes['0_3'].pos.y, '0_3 y')
+        self.assertNotIn('bend left', s)
+
+    def test_mutual_coupling_reversed(self):
+
+        # L1 is on the left but the coupling names L2 first.
+        inductors = """
+L1 2 0_2; down
+W 0_2 0_3; right
+L2 3 0_3; down
+K1 L2 L1 0.5"""
+
+        source = """
+V 1 0; down
+R1 1 2; right
+W 0 0_2; right"""
+
+        load = """
+W 3 4; right
+R2 4 0_4; down
+W 0_3 0_4; right"""
+
+        # This is taller than the source.
+        load2 = """
+W 3 4; right
+R2 4 5; down
+R3 5 0_4; down
+W 0_3 0_4; right"""
+
+        for netlist, height in ((inductors, 2),
+                                (source + inductors + load, 2),
+                                (source + inductors + load2, 4)):
+
+            sch = Circuit(netlist).sch
+            s = sch._tikz_draw()
+            nodes = sch.nodes
+
+            self.assertEqual(nodes['3'].pos.x - nodes['2'].pos.x, 2, '3 x')
+            self.assertEqual(nodes['0_3'].pos.x, nodes['3'].pos.x, '0_3 x')
+            self.assertEqual(nodes['2'].pos.y, height, '2 y')
+            self.assertEqual(nodes['3'].pos.y, height, '3 y')
+            self.assertEqual(nodes['0_2'].pos.y, 0, '0_2 y')
+            self.assertEqual(nodes['0_3'].pos.y, 0, '0_3 y')
+            self.assertIn('arc(45:135:0.48)', s)
+            self.assertNotIn('bend left', s)
+
+    def test_mutual_coupling_not_side_by_side(self):
+
+        vertical = """
+Vs 1 0 ac; down
+Rs 1 2; right=1.5
+R1 2 3; down
+L1 3 4; down
+R2 4 5; down
+L2 5 6; down
+W 0 6; right
+W 4 7; right
+Rl 7 8; down
+W 6 8; right"""
+
+        horizontal = """
+V 1 0; down
+L1 1 2; right
+L2 2 3; right
+R 3 0_3; down
+W 0 0_3; right"""
+
+        orthogonal = """
+V 1 0; down
+L1 1 2; right
+L2 2 0_2; down
+W 0 0_2; right"""
+
+        for netlist, ends in ((vertical, ('(3,5)', '(3,1)')),
+                              (horizontal, ('(1,2)', '(3,2)')),
+                              (orthogonal, ('(1,2)', '(2,1)'))):
+
+            sch1 = Circuit(netlist).sch
+            sch1._positions_calculate()
+
+            sch2 = Circuit(netlist + '\nK1 L1 L2 0.5').sch
+            s = sch2._tikz_draw()
+
+            # The coupling must not alter the layout.
+            for name, node in sch1.nodes.items():
+                self.assertEqual(sch2.nodes[name].pos.x, node.pos.x, name)
+                self.assertEqual(sch2.nodes[name].pos.y, node.pos.y, name)
+
+            lines = [line for line in s.split('\n') if 'bend left' in line]
+            self.assertEqual(len(lines), 1)
+            self.assertIn(ends[0] + ' to[bend left]', lines[0])
+            self.assertIn('{$0.5$} ' + ends[1], lines[0])
+
+    def test_mutual_coupling_overlapping_inductors(self):
+
+        # The common node aligns the inductors on top of each other.
+        s = Circuit("""
+L1 1 0; down
+L2 2 0; down
+K1 L1 L2 0.5""").sch._tikz_draw()
+
+        self.assertIn('n=L1', s)
+        self.assertIn('n=L2', s)
+        self.assertNotIn('(K1)', s)

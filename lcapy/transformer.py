@@ -4,11 +4,12 @@ Copyright 2020--2022 Michael Hayes, UCECE
 
 """
 
-from sympy import Eq, Symbol, Piecewise, S, Heaviside
+from sympy import (Dummy, Eq, GreaterThan, Interval, Symbol, Piecewise, S,
+                   Heaviside, ceiling, floor, oo)
 from .state import state
 from .sym import miscsymbol
 from .utils import factor_const, remove_images
-from .extrafunctions import UnitStep
+from .extrafunctions import UnitImpulse, UnitStep
 from warnings import warn
 
 
@@ -155,13 +156,74 @@ class UnilateralForwardTransformer(Transformer):
 
     is_bilateral = False
 
+    def is_positive_multiple(self, expr, var):
+        """Return True for var and for expressions such as Delta_t * n
+        that are positive when var is positive."""
+
+        return bool((expr / var).is_positive) and not (expr / var).has(var)
+
+    def remove_piecewise(self, expr, var):
+        """Remove the condition var >= 0, since the transform ignores
+        expr for var < 0, and replace other conditions with steps.
+
+        Return expr if it is not Piecewise or if this is not possible, for
+        example, for conditions that depend on other symbols."""
+
+        if not expr.is_Piecewise:
+            return expr
+
+        e, cond = expr.args[0].args
+        if (cond.func is GreaterThan and cond.args[1] == 0 and
+                self.is_positive_multiple(cond.args[0], var)):
+            return e
+
+        x = Dummy(real=True)
+        domain = Interval(0, oo)
+        try:
+            pieces = expr.subs(var, x).as_expr_set_pairs(domain)
+        except NotImplementedError:
+            return expr
+
+        result = S.Zero
+        for e, region in pieces:
+            e = e.subs(x, var)
+            for interval in region.args if region.is_Union else (region, ):
+                if not (interval.is_Interval or interval.is_FiniteSet):
+                    return expr
+
+                domain -= interval
+                if interval.is_FiniteSet:
+                    # Single points only matter for discrete-time signals.
+                    if var.is_integer:
+                        for point in interval:
+                            result += e.subs(var, point) * UnitImpulse(var - point)
+                    continue
+
+                start, end, left_open, right_open = interval.args
+                if var.is_integer:
+                    start = floor(start) + 1 if left_open else ceiling(start)
+                    end = ceiling(end) if right_open else floor(end) + 1
+
+                step = UnitStep if var.is_integer else Heaviside
+                result += e * step(var - start) if start != 0 else e
+                if end != oo:
+                    result -= e * step(var - end)
+
+        if var.is_integer:
+            domain = domain.intersect(S.Integers)
+        elif domain.is_FiniteSet:
+            domain = S.EmptySet
+        if domain != S.EmptySet:
+            self.error('Not defined for all %s >= 0' % var)
+        return result
+
     def remove_heaviside(self, expr, var):
 
         rest = S.One
         for factor in expr.as_ordered_factors():
             if (factor.is_Function and
                 factor.func in (Heaviside, UnitStep) and
-                    factor.args[0] == var):
+                    self.is_positive_multiple(factor.args[0], var)):
                 pass
             else:
                 rest *= factor
@@ -174,8 +236,7 @@ class UnilateralForwardTransformer(Transformer):
     def doit(self, expr, var, conjvar, evaluate=True, **kwargs):
 
         # Unilateral transforms ignore expr for t < 0 so remove Piecewise.
-        if expr.is_Piecewise and expr.args[0].args[1].has(var >= 0):
-            expr = expr.args[0].args[0]
+        expr = self.remove_piecewise(expr, var)
 
         if not evaluate:
             return self.noevaluate(expr, var, conjvar)

@@ -455,9 +455,11 @@ class Cpt(ImmittanceMixin):
 
     def _new_value(self, value, ic=None):
 
-        args = (value, )
         if ic is not None:
             args = (value, ic)
+        else:
+            # Keep the other args, say the phase and frequency of an ac source.
+            args = (value, ) + tuple(self.args[1:])
 
         return self._netmake(args=args)
 

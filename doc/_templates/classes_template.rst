@@ -3,32 +3,20 @@
 .. currentmodule:: {{ module }}
 
 .. autoclass:: {{ objname }}
-    :members:
-    :show-inheritance:
+   :members:
+   :show-inheritance:
+   {% if attributes %}
+   :exclude-members: {{ attributes | join(', ') }}
+   {% endif %}
 
-    {% block methods %}
+   {% if attributes %}
+   .. rubric:: Attributes
 
-    {% if methods %}
-    .. rubric:: {{ _('Methods') }}
-
-    .. autosummary::
-    {% for item in methods %}
-        {%- if item not in inherited_members %}
-            ~{{ name }}.{{ item }}
-        {%- endif %}
-    {%- endfor %}
-    {% endif %}
-    {% endblock %}
-
-    {% block attributes %}
-    {% if attributes %}
-    .. rubric:: {{ _('Attributes') }}
-
-    .. autosummary::
-    {% for item in attributes %}
-        {%- if item not in inherited_members %}
-            ~{{ name }}.{{ item }}
-        {%- endif %}
-    {%- endfor %}
-    {% endif %}
-    {% endblock %}
+   {% for item in attributes %}
+   {% if item == objname %}
+   .. autoproperty:: {{ fullname }}.{{ item }}
+   {% else %}
+   .. autoattribute:: {{ fullname }}.{{ item }}
+   {% endif %}
+   {%- endfor %}
+   {% endif %}

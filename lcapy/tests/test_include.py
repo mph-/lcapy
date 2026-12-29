@@ -137,3 +137,14 @@ def test_include_relative_with_optional_extension(tmp_path, monkeypatch,
 
     assert prefix + 'R1' in cct.elements
     assert cct.elements[prefix + 'R1'].I.dc.expr == Rational(3, 5)
+
+
+def test_include_transformer_mesh_analysis(tmp_path):
+    path = tmp_path / 'sub.sch'
+    path.write_text('TF1 3 0 1 0 2\nR1 3 0 8\n')
+
+    cct = Circuit('.include %s as s1\nW s1.0 0\nV1 s1.1 0 3\n' % path)
+    la = cct.mesh_analysis()
+
+    assert str(la.unknowns[2]) == 'V_s1_TF1p'
+    assert la.A.LUsolve(la.b)[2] == 3

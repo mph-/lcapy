@@ -1116,6 +1116,36 @@ R2 3 0 1""")
         self.assertEqual(a[2].v, voltage('-Ad * Vd + Ac * Vc + Vocm'),
                          'fdopamp -')
 
+    def test_simplify_dependent_components(self):
+        """Test simplify keeps what other components depend on"""
+
+        for net in ('R1 1 2 1; R2 2 0 4; E1 3 0 2 0 3; R3 3 0 1',
+                    'R1 1 2 1; R2 2 0 4; G1 3 0 2 0 3; R3 3 0 1',
+                    'R1 1 2 1; R2 2 0 4; E1 3 0 opamp 2 4 A; '
+                    'R3 3 4 2; R4 4 0 1',
+                    'V2 2 1 3; R1 2 0 1; F1 3 0 V1 2; R3 3 0 1',
+                    'V2 2 1 3; R1 2 0 1; H1 3 0 V1 2; R3 3 0 1',
+                    'R1 1 2 1; L1 2 4 2; L2 4 0 1; L3 3 0 2; '
+                    'K1 L1 L3 0.5; R3 3 0 1',
+                    'R1 1 2 1; R2 2 4 2; TF1 3 0 4 0 2; R3 3 5 1; R4 5 0 1',
+                    'R1 1 2 1; R2 2 4 2; TL1 3 0 4 0 50 1 1; '
+                    'R3 3 5 1; R4 5 0 1'):
+            a = Circuit('V1 1 0 {10 * u(t)}\n' + net.replace('; ', '\n'))
+            b = a.simplify()
+            self.assertEqual(a[3].V(s), b[3].V(s), net)
+
+        # Components on the same side of a control node can be combined.
+        a = Circuit("""
+V1 1 0 10
+R1 1 2 1
+R2 2 3 1
+R3 3 0 2
+E1 4 0 3 0 2
+R4 4 0 1""")
+        b = a.simplify()
+        self.assertEqual(b.Rt1.Z, impedance(2), "Rt1")
+        self.assertEqual(b.R3.Z, impedance(2), "R3")
+
     def test_R_simplify(self):
 
         a = Circuit("""
@@ -1153,6 +1183,69 @@ R2 3 0 1""")
 
         self.assertEqual(len(c.remove_disconnected().elements),
                          2, 'disconnected')
+
+    def test_simplify_sources(self):
+        """Test that simplify takes the polarity and kind of sources into account"""
+
+        a = Circuit("""
+        V1 1 0 5
+        R1 1 2 1
+        V2 3 2 3
+        V3 3 4 2
+        R2 4 0 1""")
+        self.assertEqual(a.simplify(ignore=['R1']).R1.i, a.R1.i,
+                         'series V')
+
+        a = Circuit("""
+        I1 1 0 5
+        I2 0 1 3
+        I3 1 0 1
+        R1 1 0 2""")
+        b = a.simplify()
+        self.assertEqual(len(b.elements), 2, 'parallel I elements')
+        self.assertEqual(b[1].v, a[1].v, 'parallel I')
+
+        # Sources of different kinds cannot be combined.
+        a = Circuit("""
+        I1 1 0 dc 5
+        I2 1 0 step 3
+        I3 1 0 ac 2 0 3
+        I4 0 1 ac 4 0 3
+        I5 1 0 ac 4 0 5
+        R1 1 0 2""")
+        b = a.simplify()
+        self.assertEqual(len(b.elements), 5, 'different kinds of I elements')
+        self.assertEqual(b[1].v, a[1].v, 'different kinds of I')
+
+    def test_simplify_initial_conditions(self):
+        """Test that simplify keeps the initial currents and voltages"""
+
+        a = Circuit("""
+        R1 1 0 5
+        L1 1 2 1 2
+        L2 3 2 3 -2
+        W 3 0""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'series L')
+
+        a = Circuit("""
+        R1 1 0 5
+        L1 1 0 1 2
+        L2 0 1 3 1""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'parallel L')
+
+        a = Circuit("""
+        R1 1 0 5
+        C1 1 0 1 2
+        C2 0 1 3 -2""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'parallel C')
+
+        # C3 has no initial voltage.
+        a = Circuit("""
+        R1 1 0 5
+        C1 1 2 1 5
+        C2 3 2 3 1
+        C3 3 0 2""")
+        self.assertEqual(a.simplify().R1.i, a.R1.i, 'series C')
 
     def test_branches(self):
 
@@ -1374,6 +1467,32 @@ V2 3 0 ac
         cct2 = Circuit(net + 'R4 3 0 6')
         self.assertEqual(cct1.transfer(1, 0, 3, 0).simplify(),
                          cct2.transfer(1, 0, 3, 0).simplify())
+
+    def test_transfer_ladder_with_feedback(self):
+        """Check that the search for a ladder network ends"""
+
+        cct = Circuit('R1 1 2 1\nC1 2 0 1\nR2 2 3 1\nC2 3 0 1\n'
+                      'R3 3 4 1\nC3 4 1 1')
+        H = (s**2 + 3 * s + 1) / (s**3 + 5 * s**2 + 6 * s + 1)
+        self.assertEqual(cct.transfer(1, 0, 3, 0).simplify(), H.simplify())
+
+    def test_transfer_not_a_ladder(self):
+        """Check networks that are not a ladder network"""
+
+        # Node 6 is only connected to ground.
+        cct = Circuit('R1 1 2 1\nR2 2 0 1\nR3 3 0 1\nR4 4 3 1\n'
+                      'R5 5 4 1\nR6 6 5 1')
+        self.assertEqual(cct.transfer(1, 0, 6, 0), 0)
+
+        # The killed voltage source shorts node 3.
+        cct = Circuit('R1 1 2 1\nC1 2 0 1\nR2 2 3 1\nV1 3 0 7\n'
+                      'R3 3 4 1\nR4 4 0 1')
+        self.assertEqual(cct.transfer(1, 0, 4, 0), 0)
+
+        # A capacitor of 0 F is an open circuit.
+        cct = Circuit('R1 1 2 1\nR2 2 0 1\nC1 2 3 0\nR3 3 4 1\n'
+                      'R4 4 0 1\nR5 4 0 1')
+        self.assertEqual(cct.transfer(1, 0, 4, 0), 0)
 
     def test_annotate_deprecated(self):
         """Check the deprecated annotate_voltage and annotate_current"""

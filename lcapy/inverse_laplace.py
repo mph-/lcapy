@@ -140,9 +140,9 @@ class InverseLaplaceTransformer(UnilateralInverseTransformer):
                 cresult += c * sym.diff(sym.DiracDelta(t), t, len(C) - n - 1)
 
         if R == []:
-            return cresult, 0
+            return cresult, Zero
 
-        uresult = 0
+        uresult = Zero
 
         if damping == 'critical':
             # This can be gnarly so punt for now.

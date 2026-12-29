@@ -5,6 +5,7 @@ Copyright 2014--2021 Michael Hayes, UCECE
 """
 from .config import colours
 from .cnodes import Cnodes
+from networkx import DiGraph, is_directed_acyclic_graph
 
 # The component placement algorithm is similar to a critical path
 # method (CPM).  For most netlists it does a good job.  However, there
@@ -729,6 +730,16 @@ class Graph(dict):
             raise RuntimeError(msg)
 
         return self.makepath(from_gnode)
+
+    def has_loop(self):
+        """Return True if a gnode is reachable from itself.  In this case
+        there are no node positions that satisfy the constraints."""
+
+        graph = DiGraph()
+        for gnode in self.values():
+            for edge in gnode.fedges:
+                graph.add_edge(edge.from_gnode.name, edge.to_gnode.name)
+        return not is_directed_acyclic_graph(graph)
 
     def check_positions(self):
 

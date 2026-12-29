@@ -423,6 +423,40 @@ C1 5 6; down=1.5
 
         self.assertEqual(Vgain, Vgain1, 'voltage gain')
 
+    def test_circuit_to_ladder_parallel_cpts(self):
+        """Check the example of ladder() in the documentation"""
+
+        cct = Circuit('R1 1 3\nL1 3 4\nC1 4 0\nR2 4 0\n'
+                      'R3 4 9\nL2 9 10\nC2 10 0\nR4 10 0')
+        self.assertEqual(str(cct.ladder(1, 0, 10, 0)),
+                         "Ladder(Ser(R('R1'), L('L1')), Par(C('C1'), R('R2')),"
+                         " Ser(R('R3'), L('L2')), Par(C('C2'), R('R4')))")
+        self.assertEqual(cct.ladder(1, 0, 4, 0).voltage_gain.simplify(),
+                         expr('R2 / (R2 + (L1 * s + R1) * (C1 * R2 * s + 1))'
+                              ).simplify())
+
+        # The names of the dummy wires in the circuit graph start with W too.
+        cct = Circuit('West.R1 1 2 1\nR2 2 0 1\nR3 2 0 1')
+        self.assertEqual(cct.ladder(1, 0, 2, 0).voltage_gain, expr('1 / 3'))
+
+    def test_circuit_to_ladder_cpt_direction(self):
+        """Check that the nodes of a component can be in any order"""
+
+        nets = (('R1 1 2', 'R1 2 1'), ('C1 2 5', 'C1 5 2'),
+                ('L1 5 0', 'L1 0 5'), ('R2 2 3', 'R2 3 2'),
+                ('C2 3 0', 'C2 0 3'), ('R3 3 0', 'R3 0 3'))
+        ladder = Circuit('\n'.join(net[0] for net in nets)).ladder(1, 0, 3, 0)
+
+        for m in range(len(nets)):
+            net = '\n'.join(net[n == m] for n, net in enumerate(nets))
+            self.assertEqual(str(Circuit(net).ladder(1, 0, 3, 0)),
+                             str(ladder), net)
+
+        # The sign of the source or initial condition would be wrong.
+        for net in ('R1 1 2\nV1 5 2 7\nR2 5 0\nR3 2 3\nC1 3 0',
+                    'R1 1 2\nC1 2 0\nR2 2 3\nC2 0 3 1 5'):
+            self.assertIsNone(Circuit(net).ladder(1, 0, 3, 0), net)
+
     def test_ZMatrix_Lsection(self):
         """Check ZMatrix.Lsection"""
 

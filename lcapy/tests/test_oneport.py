@@ -300,6 +300,29 @@ class LcapyOneportTester(unittest.TestCase):
         self.assertEqual2(a.isc, current(
             -10 * cos(omega0 * t)), "AC incorrect.")
 
+    def test_norton_thevenin1(self):
+        """Check Norton <-> Thevenin transformation
+
+        """
+
+        a = ((V(12) + R(3)) | R(6))
+
+        self.assertEqual2(a.Z, 2, "Z incorrect.")
+        self.assertEqual2(a.norton().Z, 2, "Z incorrect.")
+        self.assertEqual2(a.thevenin().Z, 2, "Z incorrect.")
+
+        self.assertEqual2(2 * a.Y, 1, "Y incorrect.")
+        self.assertEqual2(2 * a.norton().Y, 1, "Y incorrect.")
+        self.assertEqual2(2 * a.thevenin().Y, 1, "Y incorrect.")
+
+        self.assertEqual2(a.Voc, 8, "Voc incorrect.")
+        self.assertEqual2(a.norton().Voc, 8, "Voc incorrect.")
+        self.assertEqual2(a.thevenin().Voc, 8, "Voc incorrect.")
+
+        self.assertEqual2(a.Isc, 4, "Isc incorrect.")
+        self.assertEqual2(a.norton().Isc, 4, "Isc incorrect.")
+        self.assertEqual2(a.thevenin().Isc, 4, "Isc incorrect.")
+
     def test_CPE(self):
         """Check CPE
 

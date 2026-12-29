@@ -74,11 +74,23 @@ class Edges(list):
 
 class Edge:
 
-    def __init__(self, from_node, to_node, cpt_name):
+    def __init__(self, from_node, to_node, cpt_name, reverse=False):
 
         self.from_node = from_node
         self.to_node = to_node
         self.cpt_name = cpt_name
+        # True if the edge goes from the second node of the component
+        # to the first one.
+        self.reverse = reverse
+
+    @property
+    def dummy(self):
+        """Return True for the dummy wire at a dummy node, for example
+        for W0 at *0."""
+
+        return self.cpt_name in [node.replace('*', 'W') for node in
+                                 (self.from_node, self.to_node)
+                                 if node.startswith('*')]
 
     def __str__(self):
 
@@ -108,6 +120,25 @@ def add_cpt(G, name, node_name1, node_name2):
         G.dummy += 1
     else:
         G.add_edge(node_name1, node_name2, name=name)
+
+
+class TwoPortBranch(object):
+    """This represents the input or output branch of a two-port component.
+    `name` is the branch name, for example, TF1_in_ or TF1_out_."""
+
+    def __init__(self, twoport, name):
+
+        self.twoport = twoport
+        self.name = name
+        self.is_output = name.endswith('_out_')
+        if self.is_output:
+            self.nodes = twoport.nodes[0:2]
+        else:
+            self.nodes = twoport.nodes[2:4]
+
+    def __repr__(self):
+
+        return "%s('%s')" % (self.__class__.__name__, self.name)
 
 
 class CircuitGraph(object):
@@ -218,6 +249,14 @@ class CircuitGraph(object):
 
         loops = nx.cycle_basis(self.UG)
 
+        # A shorted component with a dummy node has edges in both
+        # directions.  These are merged in the undirected graph so add
+        # the loop here.  Note, the graph returned by tree() is undirected.
+        if self.G.is_directed():
+            for node1, node2 in self.G.edges():
+                if node2.startswith('*') and self.G.has_edge(node2, node1):
+                    loops.append([node1, node2])
+
         # Sort list of loops with longest loops first.
         loops = list(reversed(sorted(loops, key=len)))
 
@@ -309,7 +348,7 @@ class CircuitGraph(object):
         for loop in loops:
             foo = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 if cpt is not None:
                     # There are no components for split nodes
                     foo.append(cpt)
@@ -351,11 +390,10 @@ class CircuitGraph(object):
         for loop in self.basis_loops():
             cpts = []
             for m in range(len(loop) - 1):
-                cpt = self.component(loop[m + 1], loop[m])
+                cpt = self.component(loop[m], loop[m + 1])
                 cpts.append(cpt)
-            cpt = self.component(loop[-1], loop[0])
-            if cpt is not None:
-                cpts.append(cpt)
+            # This is None for a dummy wire.
+            cpts.append(self.component(loop[-1], loop[0]))
             ret.append(CircuitLoop.from_nodes_cpts(loop, cpts))
 
         return ret
@@ -403,17 +441,22 @@ class CircuitGraph(object):
     def node_edges(self, node):
         """Return list of edges connected to specified node."""
 
+        node = str(node)
         edges = Edges()
 
         for node1, edge in self.node_edges1(node).items():
-            edges.append(Edge(node, node1, edge['name']))
+            reverse = not self.G.has_edge(node, node1)
+            edges.append(Edge(node, node1, edge['name'], reverse))
         return edges
 
     def remove_edges(self, edges):
 
         G = self.G
         for edge in edges:
-            G.remove_edge(edge.from_node, edge.to_node)
+            if edge.reverse:
+                G.remove_edge(edge.to_node, edge.from_node)
+            else:
+                G.remove_edge(edge.from_node, edge.to_node)
 
     def _check_node(self, node):
 
@@ -428,20 +471,27 @@ class CircuitGraph(object):
         Note, the way the graph is constructed there is only
         a single component between nodes since dummy nodes are
         added if there are components in parallel.
+
+        A TwoPortBranch is returned for a branch of a two-port component.
         """
 
         node1 = self._check_node(node1)
         node2 = self._check_node(node2)
 
-        UG = self.UG
-
-        try:
-            name = UG.get_edge_data(node1, node2)['name']
-        except TypeError:
+        # Prefer the specified direction since a shorted component with a
+        # dummy node has edges in both directions.
+        edge = (self.G.get_edge_data(node1, node2) or
+                self.G.get_edge_data(node2, node1))
+        if edge is None:
             return None
 
+        name = edge['name']
         if name.startswith('W'):
             return None
+        for suffix in ('_in_', '_out_'):
+            if name.endswith(suffix):
+                twoport = self.cct.elements[name[:-len(suffix)]]
+                return TwoPortBranch(twoport, name)
         return self.cct.elements[name]
 
     def loops_for_cpt(self, elt):
@@ -481,8 +531,22 @@ class CircuitGraph(object):
 
         return [d['name'] for n1, n2, d in self.G.edges(data=True)]
 
-    def in_series(self, cpt_name):
-        """Return set of component names in series with cpt including itself."""
+    @property
+    def control_nodes(self):
+        """Return set of names of nodes that control components, for example,
+        the inputs of an opamp.  The graph does not have edges for these."""
+
+        nodes = set()
+        for elt in self.cct.elements.values():
+            if not elt.is_twoport:
+                nodes.update(elt.node_names[2:])
+        return nodes
+
+    def in_series(self, cpt_name, stop_nodes=()):
+        """Return set of component names in series with cpt including itself.
+
+        Components on the other side of a node in `stop_nodes` are not
+        included."""
 
         # FIXME: determine R1 in series for R3 for R1 + (R2 | L) + R3
         # FIXME: R1 and R2 not in series for R1 | R2
@@ -498,7 +562,7 @@ class CircuitGraph(object):
 
         def follow(node):
             neighbours = UG[node]
-            if len(neighbours) > 2:
+            if len(neighbours) > 2 or node in stop_nodes:
                 return
             for n, e in neighbours.items():
                 if not e['name'] in series:
@@ -695,7 +759,7 @@ class CircuitGraph(object):
             node = edge.to_node
 
             # Give up if detect weird cpt such as SP.
-            if len(self.cct[edge.cpt_name].nodes) > 2:
+            if not edge.dummy and len(self.cct[edge.cpt_name].nodes) > 2:
                 return Path()
 
             if node == quit_node:
@@ -706,6 +770,10 @@ class CircuitGraph(object):
             if node == dest_node:
                 return path
 
+            # Give up if this is a loop.
+            if node == path[0].from_node:
+                return Path()
+
             next_edges = self.node_edges(node)
             if self.debug:
                 print('next: ' + ', '.join([str(e) for e in next_edges]))
@@ -713,9 +781,11 @@ class CircuitGraph(object):
                 if dest_node is None:
                     return path
                 return Path()
-            edge = next_edges[0]
-            if edge.from_node == node:
+            # One of the two edges goes back.
+            if next_edges[0].to_node == edge.from_node:
                 edge = next_edges[1]
+            else:
+                edge = next_edges[0]
             path.append(edge)
 
     def map_nodes(self, *node_names):

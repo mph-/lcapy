@@ -31,6 +31,36 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(rampstep(t).laplace(),
                          (1 - exp(-s)) / s**2, "rampstep(t)")
 
+    def test_laplace_conditions(self):
+        """Check Laplace transforms of signals that change at some time"""
+
+        for signal, expected in (
+                ('Piecewise((1, (t >= 0) & (t < 5)), (0, True))',
+                 (1 - exp(-5 * s)) / s),
+                ('Piecewise((t, t < 1), (1, True))',
+                 (1 - exp(-s)) / s**2),
+                ('Piecewise((exp(-t), t >= 2), (0, True))',
+                 exp(-2 * s - 2) / (s + 1)),
+                ('3 * Piecewise((1, (t >= 0) & (t < 5)), (0, True)) + 2',
+                 (5 - 3 * exp(-5 * s)) / s),
+                ('Piecewise((exp(-t), t >= 0))', 1 / (s + 1))):
+            self.assertEqual(expr(signal).LT(), expected, signal)
+
+        # This has no value after five seconds.
+        self.assertRaises(ValueError,
+                          expr('Piecewise((1, (t >= 0) & (t < 5)))').LT)
+
+        # Conditions on other symbols are not supported.
+        self.assertRaises(ValueError,
+                          expr('Piecewise((1, (t >= 0) & (t < T)), (0, True))').LT)
+
+    def test_piecewise_constants(self):
+        """Check that True and False are not symbols in expressions"""
+
+        e = expr('Piecewise((1, False), (2, t < 2), (3, True))')
+        self.assertEqual(e.sympy.free_symbols, {t.sympy}, 'symbols')
+        self.assertEqual(e.evaluate(5), 3, 'default')
+
     def test_laplace_scaled_functions(self):
 
         self.assertEqual(rampstep(2 * t).laplace(),
@@ -244,3 +274,18 @@ class LcapyTester(unittest.TestCase):
             x = expr(s.sympy**-n)(t, causal=True)
             expected = expr(t.sympy**(n - 1) / gamma(n)) * u(t)
             self.assertEqual(x, expected, 's**-%s' % n)
+
+    def test_inverse_laplace_pure_delay(self):
+        """Check inverse Laplace transforms of delays without poles"""
+
+        self.assertEqual(expr('exp(-s)').ILT(), expr('delta(t - 1)'),
+                         "exp(-s)")
+        self.assertEqual(expr('2 * exp(-3 * s)').ILT(),
+                         expr('2 * delta(t - 3)'), "2 * exp(-3 * s)")
+        self.assertEqual(expr('s * exp(-s)').ILT(), expr('delta(t - 1, 1)'),
+                         "s * exp(-s)")
+        self.assertEqual(expr('1 + exp(-s)').ILT(),
+                         expr('delta(t) + delta(t - 1)'), "1 + exp(-s)")
+
+        x = expr('2 * delta(t - 3) + exp(-t) * u(t)')
+        self.assertEqual(x(s)(t), x, "Round trip")
