@@ -11,6 +11,8 @@ V1.28dev
 
 - Raises an error if an `rcParams` entry is set to a value that is not one of its options
 
+- Fixes the error message for circuits that cannot be solved
+
 - Fixes simplification of series voltage sources and parallel current sources
 
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side

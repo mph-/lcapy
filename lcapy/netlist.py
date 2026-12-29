@@ -995,22 +995,6 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
 
         return cct
 
-    def renumber(self, node_map=None):
-        """Renumber nodes using specified node_map.  If node_map not specified
-        then a mapping is created."""
-
-        if node_map is None:
-            node_map = {}
-
-        if len(node_map) != len(self.nodes):
-            node_map = self.augment_node_map(node_map)
-
-        new = self._new()
-
-        for cpt in self._elements.values():
-            new._add(cpt._rename_nodes(node_map))
-        return new
-
     def replace(self, oldname, newname):
         """Replace component.
 
