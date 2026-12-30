@@ -857,6 +857,58 @@ R2 3 0 1""")
         self.assertEqual(expr(Z[1, 0]), expr('R2'), "Z21")
         self.assertEqual(expr(Z[1, 1]), expr('R1 + R2'), "Z22")
 
+    def test_Yparamsn(self):
+        """Test Y-parameters for N-ports"""
+
+        def check(Y, expected, comment):
+            self.assertEqual(Y.shape, (len(expected), len(expected)), comment)
+            for row, elts in enumerate(expected):
+                for col, elt in enumerate(elts):
+                    self.assertEqual(expr(Y[row, col]), expr(elt),
+                                     "Y%d%d %s" % (row + 1, col + 1, comment))
+
+        oneport = Circuit("""
+        R1 1 2
+        C1 2 0""")
+
+        # Pi network with a transconductance to make it non-reciprocal
+        twoport = Circuit("""
+        R1 1 0
+        R2 2 0
+        R3 1 2
+        G1 2 0 1 0 gm""")
+
+        # Star network
+        threeport = Circuit("""
+        R1 1 4 1
+        R2 2 4 2
+        R3 3 4 3
+        R4 4 0 6""")
+
+        original_convention = state.current_sign_convention
+        try:
+            # The port currents flow into the network irrespective of
+            # the convention for the currents through sources.
+            for convention in ('passive', 'hybrid', 'active'):
+                state.current_sign_convention = convention
+
+                check(oneport.Yparamsn(1, 0),
+                      (('s * C1 / (1 + s * R1 * C1)', ), ), convention)
+
+                # G1 injects gm * V1 into node 2
+                check(twoport.Yparamsn(1, 0, 2, 0),
+                      (('1 / R1 + 1 / R3', '-1 / R3'),
+                       ('-gm - 1 / R3', '1 / R2 + 1 / R3')), convention)
+
+                # Yij = Gi * (delta_ij - Gj / G)
+                # where G = 1 + 1 / 2 + 1 / 3 + 1 / 6 = 2
+                check(threeport.Yparams3(1, 0, 2, 0, 3, 0),
+                      (('1 / 2', '-1 / 4', '-1 / 6'),
+                       ('-1 / 4', '3 / 8', '-1 / 12'),
+                       ('-1 / 6', '-1 / 12', '5 / 18')), convention)
+        finally:
+            state.current_sign_convention = original_convention
+
     def test_in_series(self):
         """Test in_series"""
 
