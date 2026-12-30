@@ -23,6 +23,8 @@ V1.28dev
 
 - Fixes mesh and nodal equations that were shown as `False`
 
+- Fixes the equations and simulation of circuits that are changed after they were analysed or simulated
+
 - Fixes the independent sources of two-port models, for example, from `Circuit.twoport()`
 
 - Fixes `Circuit.Tparams()`
