@@ -5,6 +5,8 @@ Release notes
 V1.28dev
 ========
 
+- Fixes `thevenin()` and `norton()` of a network without sources, which were reduced to their values at DC
+
 - Fixes sample delays in discrete-time filters created from zeros and poles
 
 - Fixes zeropad of a sequence that does not start at n = 0

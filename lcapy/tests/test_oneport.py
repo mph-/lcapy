@@ -258,6 +258,15 @@ class LcapyOneportTester(unittest.TestCase):
         self.assertEqual2(a.isc, current(
             10 * cos(omega0 * t)), "AC incorrect.")
 
+    def test_norton_thevenin_passive(self):
+        """Lcapy: check Thevenin and Norton of a network without sources
+
+        """
+        a = (R(2) + L(3)) | C(5)
+
+        self.assertEqual2(a.thevenin().Z(s), a.Z(s), "Z incorrect.")
+        self.assertEqual2(a.norton().Y(s), a.Y(s), "Y incorrect.")
+
     def test_norton_thevenin1(self):
         """Check Norton <-> Thevenin transformation
 
