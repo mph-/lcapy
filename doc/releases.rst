@@ -27,6 +27,8 @@ V1.28dev
 
 - Fixes `Circuit.Tparams()`
 
+- Fixes the sign of `Circuit.Yparamsn()` and `Circuit.Yparams3()`
+
 
 V1.27
 =====
