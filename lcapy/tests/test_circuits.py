@@ -467,6 +467,25 @@ R2 2 0""")
                 self.assertNotEqual(
                     circuit.ac_model().elements[source_name].keyword[1], 's')
 
+    def test_matrix_equations_initial_conditions(self):
+        """Check the matrix equations include initial voltages and currents."""
+
+        for components in ('C1 2 0 4 7', 'C1 0 2 4 7', 'L1 2 0 4 7',
+                           'L1 2 0 2 3\nL2 3 0 5 1\nK1 L1 L2 0.5\nR2 3 0 4'):
+            with self.subTest(components=components):
+                circuit = Circuit('V1 1 0 {5 * u(t)}\nR1 1 2 3\n' + components)
+
+                node_voltage = circuit.matrix_equations(
+                    invert=True).rhs.sympy.doit()[1]
+                expected = circuit[2].V(s).sympy
+                self.assertEqual(sym.simplify(node_voltage - expected), 0)
+
+                currents = circuit.modified_nodal_analysis().Idict
+                for name in ('R1', components[:2]):
+                    expected = circuit[name].I(s).sympy
+                    self.assertEqual(
+                        sym.simplify(currents[name].sympy - expected), 0)
+
     def test_s_model_initial_conditions_with_source(self):
         """Check s_model response matches the original circuit."""
 

@@ -15,6 +15,8 @@ V1.28dev
 
 - Fixes simplification of series voltage sources and parallel current sources
 
+- Fixes `matrix_equations()` for circuits with initial conditions
+
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
 - Adds ideal transformers to mesh analysis
