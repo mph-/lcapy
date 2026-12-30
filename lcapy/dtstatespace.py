@@ -192,15 +192,28 @@ class DTStateSpace(StateSpaceBase):
         return ZDomainMatrix(E)
 
     @cached_property
+    def is_stable(self):
+        """True if system is stable, i.e., if all the eigenvalues are within
+        the unit circle."""
+
+        if self.is_symbolic:
+            return None
+
+        for e in self.eigenvalues:
+            if abs(e).fval >= 1:
+                return False
+        return True
+
+    @cached_property
     def controllability_gramian(self):
         """Controllability gramian matrix."""
 
         from scipy import linalg
 
         B = self.B.evaluate()
-        Q = -B @ B.T
+        Q = B @ B.T
 
-        # Find Wc given A @ Wc + Wc @ A.T = Q
+        # Find Wc given A @ Wc @ A.T - Wc + Q = 0
         # Wc > o if (A, B) controllable
         Wc = linalg.solve_discrete_lyapunov(self.A.evaluate(), Q)
 
@@ -234,9 +247,9 @@ class DTStateSpace(StateSpaceBase):
         from scipy import linalg
 
         C = self.C.evaluate()
-        Q = -C.T @ C
+        Q = C.T @ C
 
-        # Find Wo given A.T @ Wo + Wo @ A = Q
+        # Find Wo given A.T @ Wo @ A - Wo + Q = 0
         # Wo > o if (C, A) observable
         Wo = linalg.solve_discrete_lyapunov(self.A.evaluate().T, Q)
 
