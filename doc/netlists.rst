@@ -476,13 +476,13 @@ Circuit methods
 
    >>> bi = cct.branch_currents()(t)
 
-- `branch_current_names()` returns an `ExprList` of the branch current names.  Each element has the form `i_cptname` for the time-domain and of the form `I_cptname` othwerwise.
+- `branch_current_names()` returns an `ExprList` of the branch current names.  Each element has the form `i_cptname` for the time-domain and of the form `I_cptname` otherwise.
 
 - `branch_voltages()` returns an `ExprList` of the branch voltages, where each element is `SuperpositionVoltage`.  Thus to get the branch voltages in the Laplace-domain:
 
    >>> bV = cct.branch_voltages()(s)
 
-- `branch_voltage_names()` returns an `ExprList` of the branch voltage names.  Each element has the form `i_cptname` for the time-domain and of the form `I_cptname` othwerwise.
+- `branch_voltage_names()` returns an `ExprList` of the branch voltage names.  Each element has the form `v_cptname` for the time-domain and of the form `V_cptname` otherwise.
 
 - `convert_IVP(t)` Returns a new circuit suitable for solving as an initial value problem.  Any switches in the circuit are evaluated at the specified time `t`.  Note, when solving the IVP, time is referred to when the last switch activated prior to the time specified for `t`.
 
@@ -595,7 +595,7 @@ Circuit methods
 
 - `short_circuit(cpt)` Applies short circuit across the component using a 0 V voltage source.  The name of the voltage source is returned.
 
-- `simplify(select, ignore, passes, series, parallel, dangling, explain, modify)` Simplifies netlist by combing components in series and parallel and by removing dangling components.  `select` is a list or set of the component names to consider; if `None` all the netlist components are considered for simplification.  `ignore` is a list or set of components to ignore in the simplification.  `passes` is the number of simplification iterations to perform.  If zero, iterations continue until no more simpliciations are found.   `series` enables series combination (default `True`). `parallel` enables parallel combination (default `True`). `dangling` enables dangling componet removal (default `False`).  If `explain` is `True`, a description of each simplification is printed.  If `modify` is False, the netlist is not modified.
+- `simplify(select, ignore, passes, series, parallel, dangling, explain, modify)` Simplifies netlist by combining components in series and parallel and by removing dangling components.  `select` is a list or set of the component names to consider; if `None` all the netlist components are considered for simplification.  `ignore` is a list or set of components to ignore in the simplification.  `passes` is the number of simplification iterations to perform.  If zero, iterations continue until no more simplifications are found.   `series` enables series combination (default `True`). `parallel` enables parallel combination (default `True`). `dangling` enables dangling component removal (default `False`).  If `explain` is `True`, a description of each simplification is printed.  If `modify` is False, the netlist is not modified.
 
 - `simplify_series(select, ignore, passes)` Simplifies netlist with components in series.  See `simplify` for a description of the arguments.
 
@@ -761,7 +761,7 @@ The methods are:
 - `Zparams(N1p, N1m, N2p, N2m)` Returns the two-port Z-parameters matrix.  See :ref:`Z-parameters` and `twoport()`.
 
 - `ladder(N1p, N1m, N2p, N2m)` Returns an s-domain `Ladder` two-port model, for
-  circuits with a ladder toplogy, defined by nodes `N1p`, `N1m`,
+  circuits with a ladder topology, defined by nodes `N1p`, `N1m`,
   `N2p`, and `N2m`, where `V1 = V[N1p] - V[N1m]`, and `V2 = V[N2p] -
   V[N2m]`.  Note, `N1m` has to be the same as `N2m`.  `None` is returned if a ladder network is not found.
 
