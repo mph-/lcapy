@@ -191,6 +191,57 @@ class LcapyPickleTester(unittest.TestCase):
             'Cross-process unpickle failed: %s' % proc.stderr.decode('utf-8', 'replace'),
         )
 
+    def test_pickle_and_copy_circuit(self):
+        """Lcapy: check circuits can be pickled and copied; see issue #101"""
+
+        cct = Circuit("""
+        V1 1 0 {5 + 2 * cos(3 * t)}; down
+        R1 1 2 10; right
+        W 2 3; right
+        C1 3 0_1 C 2; down
+        W 0_1 0; left
+        """)
+        # Cached results should not be saved.
+        self.assertNotEqual(cct.R1.i, 0)
+
+        for func in (lambda obj: pickle.loads(pickle.dumps(obj)),
+                     copy.copy, copy.deepcopy):
+            new = func(cct)
+            self.assertIs(type(new), Circuit)
+            self.assertEqual(new.netlist(), cct.netlist())
+            self.assertEqual(new.cpts, cct.cpts)
+            self.assertEqual(new.C1.v, cct.C1.v)
+
+            new.add('R2 3 0 20')
+            self.assertNotIn('R2', cct.cpts)
+
+        self.assertEqual(pickle.loads(pickle.dumps(Circuit())).cpts, [])
+
+    def test_pickle_cross_process_circuit(self):
+
+        symbol('R_pickle', positive=False)
+        cct = Circuit("""
+        V1 1 0 {u(t)}
+        R1 1 2 {R_pickle}
+        R2 2 0""")
+
+        code = (
+            "import pickle, sys; "
+            "cct = pickle.loads(sys.stdin.buffer.read()); "
+            "sys.stdout.buffer.write(pickle.dumps(cct.R2.v))"
+        )
+        proc = subprocess.run(
+            [sys.executable, '-c', code],
+            input=pickle.dumps(cct),
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode, 0,
+            'Cross-process unpickle failed: %s' % proc.stderr.decode('utf-8', 'replace'),
+        )
+        self.assertEqual(pickle.loads(proc.stdout), cct.R2.v)
+
     def test_getattr_sympy_delegation_and_uninitialized(self):
         e = (s + 1) ** 2
         self.assertEqual(e.expand(), s**2 + 2 * s + 1)
