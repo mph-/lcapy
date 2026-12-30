@@ -13,6 +13,8 @@ V1.28dev
 
 - Fixes state space `reduce()` with the `matchdc` method or with named inputs and outputs
 
+- Fixes state space `balance_reduce()` to remove states of the balanced model
+
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
 - Adds ideal transformers to mesh analysis

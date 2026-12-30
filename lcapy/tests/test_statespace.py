@@ -196,6 +196,26 @@ class LcapyTester(unittest.TestCase):
                 self.assertEqual(ssr.G.subs(var, dc), gain,
                                  '%s %s' % (cls.__name__, elim_states))
 
+    def test_balance_reduce(self):
+        """Check the error of a balanced reduction is within the bound"""
+
+        def dc_gain(ss):
+            A, B, C = [m.numpy.astype(float) for m in (ss.A, ss.B, ss.C)]
+            return -(C @ np.linalg.solve(A, B))[0, 0]
+
+        ss1 = StateSpace([[-1, 100], [0, -2]], [0, 1], [[1, 0]], [0])
+        # The Hankel singular values are not in the order of the
+        # balanced states for this model.
+        ss2 = StateSpace([[-3, 1, 2], [1, -4, 1], [0, 2, -5]], [1, 2, 0],
+                         [[1, 2, 3]], [0])
+
+        for ss, threshold in ((ss1, 17), (ss2, 0.01)):
+            ssr = ss.balance_reduce(threshold)
+            self.assertEqual(ssr.Nx, ss.Nx - 1, "Nx")
+
+            bound = 2 * min(ss.hankel_singular_values.numpy.squeeze())
+            self.assertLess(abs(dc_gain(ss) - dc_gain(ssr)), bound * 1.001)
+
     def test_from_ba(self):
         """Check from_ba gives the same result as from_transfer_function_coeffs"""
 

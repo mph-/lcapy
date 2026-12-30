@@ -592,10 +592,12 @@ class StateSpaceBase(object):
         """Perform balanced model reduction where the states with hankel
         singular values smaller than `threshold` are removed."""
 
-        hsv = self.hankel_singular_values
+        ss = self.balance()
 
-        elim_states = hsv.numpy.squeeze() < threshold
-        return self.reduce(elim_states, method)
+        # The controllability gramian of a balanced model has the
+        # Hankel singular values on the diagonal, in state order.
+        hsv = ss.controllability_gramian.numpy.diagonal()
+        return ss.reduce(hsv < threshold, method)
 
     def remove_outputs(self, elim_outputs):
         """Return new state-space object with specified outputs removed.
