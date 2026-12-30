@@ -335,6 +335,11 @@ class OnePort(Network, ImmittanceMixin):
         Isc = new.Isc
         Y = new.admittance
 
+        # Without a source there is no domain to evaluate the admittance
+        # in, so do not reduce it to its value at DC.
+        if Isc == 0:
+            return Y.cpt()
+
         if Isc.is_superposition and not Y.is_real:
             warn('Detected superposition with reactive impedance, using s-domain.')
             Y1 = Y
@@ -352,8 +357,6 @@ class OnePort(Network, ImmittanceMixin):
         I1 = I1.cpt()
         Y1 = Y1.cpt()
 
-        if Isc == 0:
-            return Y1
         if Y == 0:
             return I1
 
@@ -399,6 +402,11 @@ class OnePort(Network, ImmittanceMixin):
         Voc = new.Voc
         Z = new.impedance
 
+        # Without a source there is no domain to evaluate the impedance
+        # in, so do not reduce it to its value at DC.
+        if Voc == 0:
+            return Z.cpt()
+
         if Voc.is_superposition and not Z.is_real:
             warn('Detected superposition with reactive impedance, using s-domain.')
             Z1 = Z
@@ -416,8 +424,6 @@ class OnePort(Network, ImmittanceMixin):
         V1 = V1.cpt()
         Z1 = Z1.cpt()
 
-        if Voc == 0:
-            return Z1
         if Z == 0:
             return V1
 
