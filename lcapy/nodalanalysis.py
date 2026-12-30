@@ -148,15 +148,24 @@ class NodalAnalysis(object):
                         raise ValueError('Elt %s has too few nodes' % elt)
                     n1 = elt.node_names[0]
                     n2 = elt.node_names[1]
+                    negate = False
                     if node == n1:
-                        pass
+                        # The current of a current source is injected
+                        # into its positive node.
+                        negate = elt.is_current_source
                     elif node == n2:
-                        n1, n2 = n2, n1
+                        if elt.has_ic:
+                            # Flipping the voltage does not flip the
+                            # current due to the initial condition.
+                            negate = True
+                        else:
+                            n1, n2 = n2, n1
                     else:
                         raise ValueError(
                             'Component %s does not have node %s' % (elt, node))
-                    result += elt.cpt.current_equation(
+                    current = elt.cpt.current_equation(
                         self._unknowns[n1] - self._unknowns[n2], self.kind)
+                    result += -current if negate else current
                 lhs, rhs = result, expr(0)
 
             equations[node] = (lhs, rhs)
