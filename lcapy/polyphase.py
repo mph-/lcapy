@@ -184,8 +184,11 @@ def polyphase_compose_matrix(N=3, expand=False):
 
 
 def polyphase_alpha(N):
+    """Phase shift between adjacent phases, for example, 120 degrees for
+    three phases.  In a positive sequence each phase lags the previous
+    one, so Vb = Va / alpha."""
 
-    return exp(-j * 2 * pi / N)
+    return exp(j * 2 * pi / N)
 
 
 class PolyphaseVoltageCurrentVector(PolyphaseVector):
