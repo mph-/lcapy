@@ -41,17 +41,23 @@ class ValueFormatter(object):
 
         rexpr = re(expr)
         iexpr = im(expr)
+
+        # Move the sign in front of j, so -4j is -j4 and not j-4.
+        negative = bool(iexpr.is_negative)
+        if negative:
+            iexpr = -iexpr
+
         istr = self._do1(iexpr, unit, aslatex)
+        if iexpr == 1 and istr[:1] == '1' and istr[1:2] != '.':
+            # Use j rather than j1 but keep the unit.
+            istr = istr[1:]
+        istr = jstr + istr
+
         if rexpr == 0:
-            if iexpr == 1:
-                return jstr
-            return jstr + istr
+            return '-' + istr if negative else istr
 
         rstr = self._do1(rexpr, '', aslatex)
-        istr = self._do1(iexpr, unit, aslatex)
-        if iexpr == 1:
-            istr = istr[1:]
-        return rstr + ' + ' + jstr + istr
+        return rstr + (' - ' if negative else ' + ') + istr
 
     def _do1(self, expr, unit, aslatex):
 
