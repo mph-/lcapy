@@ -42,3 +42,19 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(ax.get_xlabel(), 'time', "x_label incorrect.")
         self.assertEqual(ax.get_ylabel(), 'voltage', "y_label incorrect.")
         self.assertEqual(ax.get_title(), 'test', "title incorrect.")
+
+    def test_nyquist_plot_limits(self):
+
+        H = 10 / (s + 1)
+
+        for unitcircle in (True, False):
+            ax = H.nyquist_plot((-10, 10), xlim=(-2, 12), ylim=(-6, 6),
+                                unitcircle=unitcircle)
+            ax.figure.canvas.draw()
+            self.assertEqual(ax.get_xlim(), (-2, 12), "xlim")
+            self.assertEqual(ax.get_ylim(), (-6, 6), "ylim")
+
+        xlim = [0, 5]
+        ax = H.nyquist_plot((-10, 10), xlim=xlim)
+        self.assertEqual(ax.get_xlim(), (0, 5), "xlim")
+        self.assertEqual(xlim, [0, 5], "xlim modified")
