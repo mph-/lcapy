@@ -238,7 +238,8 @@ class SimulationResults(object):
 
             Vd = self._cpt_voltage_get(cptname)
             if cpt.is_resistor or cpt.is_conductor:
-                return Vd / float(cpt.R.expr)
+                # Use the one-port since the kind of the circuit is not dc.
+                return Vd / float(cpt.cpt.R.expr)
 
             # Need to determine resistance of the cpt
             raise ValueError('FIXME')

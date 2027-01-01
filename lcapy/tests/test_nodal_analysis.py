@@ -97,3 +97,30 @@ class LcapyTester(unittest.TestCase):
             self.check_solution(a.laplace().nodal_analysis(),
                                 ('1 / s',
                                  '1 / s + (%d - 1) / (s + 1 / 3)' % i0))
+
+    def test_nodal_changed_circuit(self):
+
+        a = Circuit("""
+        V1 1 0 5
+        R1 1 2 1""")
+        self.assertEqual(a.kind, 'dc')
+        self.assertEqual(a.capacitors, [])
+
+        # Now have an initial value problem.
+        # v2(t) = 5 + (2 - 5) * exp(-t)
+        a.add('C1 2 0 1 2')
+        self.assertEqual(a.kind, 'laplace')
+        self.assertEqual(a.capacitors, ['C1'])
+        self.check_solution(a.nodal_analysis(),
+                            ('5 / s', '5 / s - 3 / (s + 1)'))
+
+        a.remove('C1')
+        a.add('I1 2 0 {u(t)}')
+        self.assertEqual(a.kind, 'time')
+        na_eqs = a.nodal_analysis().nodal_equations()
+        self.assertEqual(na_eqs[2].lhs, expr('v2(t) - v1(t) - u(t)'))
+
+        # An explicit kind is kept.
+        b = a.laplace()
+        b.add('R2 2 0 1')
+        self.assertEqual(b.kind, 'laplace')

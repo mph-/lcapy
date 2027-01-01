@@ -86,12 +86,18 @@ class NetlistMixin(object):
     def kind(self):
 
         if self._kind == 'unknown':
-            self._kind = self._analysis_kind()
+            return self._default_kind
         return self._kind
 
     @kind.setter
     def kind(self, kind):
         self._kind = kind
+
+    @cached_property
+    def _default_kind(self):
+
+        # This is not saved with _kind since it depends on the components.
+        return self._analysis_kind()
 
     @property
     def _time_kind(self):
@@ -624,6 +630,9 @@ class NetlistMixin(object):
         for cache in caches:
             getattr(self, cache).cache_clear()
 
+        for attr in ('_components', '_default_kind', '_sim'):
+            self.__dict__.pop(attr, None)
+
         # Cached properties
         try:
             del self.branch_list
@@ -1103,7 +1112,6 @@ class NetlistMixin(object):
         This is experimental!"""
 
         new = self._new()
-        self.kind = 'dc'
 
         for cpt in self._elements.values():
             net = cpt._r_model()
