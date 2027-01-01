@@ -333,6 +333,27 @@ class LaplaceTransformer(UnilateralForwardTransformer):
         return expr.replace(lambda e: is_linear(e, sym.DiracDelta),
                             lambda e: delta(*e.args))
 
+    def flip_falling_steps(self, expr, t):
+        """Replace u(b - t) with 1 - u(t - b) in a product of steps since
+        SymPy does not integrate products such as u(t - a) * u(b - t)
+        correctly."""
+
+        def flip(arg, *args):
+            if arg.is_polynomial(t) and arg.as_poly(t).is_linear:
+                scale, shift = scale_shift(arg, t)
+                if scale.is_negative:
+                    return 1 - sym.Heaviside(t + shift / scale, *args)
+            return sym.Heaviside(arg, *args)
+
+        if not expr.is_Mul or expr.has(sym.DiracDelta):
+            return expr
+
+        steps = [arg for arg in expr.args if arg.func == sym.Heaviside]
+        if len(steps) < 2:
+            return expr
+
+        return expr.replace(sym.Heaviside, flip)
+
     def term(self, expr, t, s, **kwargs):
 
         if expr.has(sym.sinh, sym.cosh, sym.tanh):
@@ -404,6 +425,10 @@ class LaplaceTransformer(UnilateralForwardTransformer):
             expr = expand_functions(expr, t)
 
         expr2 = self.remove_before_zero(expr, t)
+        if expr2 != expr:
+            return self.term(expr2, t, s, **kwargs) * const
+
+        expr2 = self.flip_falling_steps(expr, t)
         if expr2 != expr:
             return self.term(expr2, t, s, **kwargs) * const
 
