@@ -148,6 +148,32 @@ class LcapyTester(unittest.TestCase):
         x = V1.sample(4)
         self.assertEqual(len(x), 4, 'sample size')
 
+    def test_sample(self):
+        """Check rms value of noise samples"""
+
+        import numpy as np
+
+        def rms(x):
+            return np.sqrt(np.mean(x**2))
+
+        # White noise with an ASD of 3 V/rtHz is limited by the
+        # sampling rate to a bandwidth of fs / 2.
+        V1 = noisevoltage(3)
+        for fs in (2, 1000):
+            x = V1.sample(np.arange(20000) / fs, seed=1)
+            ratio = rms(x) / (3 * np.sqrt(fs / 2))
+            self.assertAlmostEqual(ratio, 1, delta=0.03, msg='white noise')
+
+        # Low-pass filtered noise where most of the power is below fs / 2.
+        a = Circuit("""
+        V1 1 0 noise 20
+        R1 1 2 1
+        C1 2 0 0.01""")
+        V2 = a.C1.V.n
+        x = V2.sample(np.arange(100000) / 2000, seed=1)
+        ratio = rms(x) / V2.rms().fval
+        self.assertAlmostEqual(ratio, 1, delta=0.05, msg='filtered noise')
+
     def test_noisecurrent(self):
 
         I1 = noisecurrent(1)
