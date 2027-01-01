@@ -416,14 +416,17 @@ class QkTransform(object):
                     this_expr = sum_expr
                 else:
                     this_expr = simp_rat(this_expr, q, method=simp_method)
-                this_expr = this_expr.subs(q, sub)
 
-                # Check if val is at k0 is unlimted and prepare for piecewise
+                # Check if val is at k0 is unlimted and prepare for piecewise.
+                # q is periodic, so use the bin before the shift to [0, N-1].
+                # Otherwise, a zero denominator is not recognised since,
+                # for example, exp(-2*j*pi*(N - 1)/N) is not converted
+                # to exp(2*j*pi/N).
+                case_val = this_expr.subs(q, sym.exp(-sym.I * 2 * pi / NN * ca))
+                this_expr = this_expr.subs(q, sub)
                 if not backward:
-                    case_val = this_expr.subs(k, k0)
                     neq = sym.Ne(k, k0)
                 else:
-                    case_val = this_expr.subs(-k, -k0)
                     neq = sym.Ne(-k, -k0)
 
                 if (case_val == sym.nan or case_val.has(sym.zoo) or
