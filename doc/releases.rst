@@ -11,6 +11,8 @@ V1.28dev
 
 - Fixes `is_stable`, the gramians, and `balance()` of `DTStateSpace`
 
+- Adds pickling and copying of circuits, for example, for use with multiprocessing
+
 - Fixes zeropad of a sequence that does not start at n = 0
 
 - Raises an error if an `rcParams` entry is set to a value that is not one of its options
@@ -19,6 +21,12 @@ V1.28dev
 
 - Fixes simplification of series voltage sources and parallel current sources
 
+- Fixes state space `reduce()` with the `matchdc` method or with named inputs and outputs
+
+- Fixes state space `balance_reduce()` to remove states of the balanced model
+
+- Fixes `matrix_equations()` for circuits with initial conditions
+
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
 - Adds ideal transformers to mesh analysis
@@ -26,6 +34,8 @@ V1.28dev
 - Fixes mesh analysis for some circuits with parallel or shorted components
 
 - Fixes mesh and nodal equations that were shown as `False`
+
+- Fixes the equations and simulation of circuits that are changed after they were analysed or simulated
 
 - Fixes the independent sources of two-port models, for example, from `Circuit.twoport()`
 

@@ -3,6 +3,10 @@ name: Run tests and checks
 on:
   push:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true # Cancels older runs when a newer merge happens
+
 jobs:
   tests:
     strategy:
