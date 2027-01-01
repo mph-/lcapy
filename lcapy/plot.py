@@ -894,33 +894,14 @@ def plot_nyquist(obj, f, norm=False, xlim=None, ylim=None, **kwargs):
         color = lines[0].get_color()
         ax.plot(V.real, V.imag, color=color)
 
-    if xlim is None:
-        xlim = [V.real.min(), V.real.max()]
-    if ylim is None:
-        ylim = [V.imag.min(), V.imag.max()]
-
-    if unitcircle:
-        if xlim[0] > -1:
-            xlim[0] = -1
-        if xlim[1] < 1:
-            xlim[1] = 1
-        if ylim[0] > -1:
-            ylim[0] = -1
-        if ylim[1] < 1:
-            ylim[1] = 1
-
-    xextra, yextra = 1.0, 1.0
-    xlim[0] -= 0.5 * xextra
-    xlim[1] += 0.5 * xextra
-    if unitcircle:
-        bbox = ax.get_window_extent()
-        aspect = bbox.width / bbox.height
-
-        xlim[0] *= aspect
-        xlim[1] *= aspect
-
     ax.axis('equal')
-    #ax.set_xlim(xlim[0], xlim[1])
+    if xlim is not None and ylim is not None:
+        # Keep both limits and change the size of the axes instead.
+        ax.set_aspect('equal', adjustable='box')
+    if xlim is not None:
+        ax.set_xlim(*xlim)
+    if ylim is not None:
+        ax.set_ylim(*ylim)
 
     xlabel = kwargs.pop('xlabel', 'Re')
     ylabel = kwargs.pop('ylabel', 'Im')
