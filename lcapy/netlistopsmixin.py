@@ -789,7 +789,9 @@ class NetlistOpsMixin:
                                 (row, ports[row][0], ports[row][1]))
 
                 for row in range(len(ports)):
-                    Y[row, col] = admittance(new.elements['V%d_' % row].I(s))
+                    # The port current flows into the network.
+                    I = current_sign(-new.elements['V%d_' % row].I, True)
+                    Y[row, col] = admittance(I(s))
 
                 for row in range(len(ports)):
                     new.remove('V%d_' % row)
