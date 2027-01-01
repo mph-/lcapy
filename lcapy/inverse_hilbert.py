@@ -4,18 +4,15 @@ Copyright 2024 Michael Hayes, UCECE
 """
 
 from .hilbert import HilbertTransformer
-from .sym import j, pi
-import sympy as sym
 
 
 class InverseHilbertTransformer(HilbertTransformer):
 
+    # The inverse Hilbert transform is the negated Hilbert transform,
+    # see HilbertTransformer.term().
+
     name = 'inverse Hilbert transform'
     is_inverse = True
-
-    def noevaluate(self, expr, f, t):
-
-        return sym.Integral(expr * sym.exp(j * 2 * pi * f * t), (f, -sym.oo, sym.oo))
 
 
 inverse_hilbert_transformer = InverseHilbertTransformer()

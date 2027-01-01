@@ -225,9 +225,9 @@ class FourierDomainExpression(FourierDomain, Expr):
         return result
 
     def inverse_hilbert(self, var=None, evaluate=True, **assumptions):
-        """Attempt Hilbert transform. This is an alias for IHT."""
+        """Attempt inverse Hilbert transform. This is an alias for IHT."""
 
-        return self.HT(var, evaluate, **assumptions)
+        return self.IHT(var, evaluate, **assumptions)
 
     def IHT(self, var=None, evaluate=True, **assumptions):
         """Attempt Hilbert transform."""

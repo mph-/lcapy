@@ -7,7 +7,7 @@ Copyright 2024 Michael Hayes, UCECE
 """
 
 from sympy import pi, oo, exp, sin, cos, log, sign, Integral, I, DiracDelta
-from .sym import symsimplify, j, tausym
+from .sym import symsimplify, j
 from .transformer import BilateralForwardTransformer
 from .utils import factor_const
 from .extrafunctions import rect
@@ -54,17 +54,17 @@ class HilbertTransformer(BilateralForwardTransformer):
             if arg.is_polynomial(t) and arg.as_poly(t).is_linear:
                 c1 = arg.expand().coeff(t, 1)
 
-                return pi * DiracDelta(arg) / c1
+                return const * sign(c1) * -pi * DiracDelta(arg)
 
         if len(expr.args) == 0:
+            return const * self.noevaluate(expr, t)
+
+        if not expr.is_Function or expr.is_Piecewise:
             return const * self.noevaluate(expr, t)
 
         arg = expr.args[0]
 
         if not arg.is_polynomial(t) or not arg.as_poly(t).is_linear:
-            return const * self.noevaluate(expr, t)
-
-        if not expr.is_Function:
             return const * self.noevaluate(expr, t)
 
         c1 = arg.expand().coeff(t, 1)
@@ -84,15 +84,15 @@ class HilbertTransformer(BilateralForwardTransformer):
         elif expr.func == exp and c1.has(I):
             return const * sign(c1 / I) * -I * expr
 
-        # TODO, add sinc pulse, Cauchy pulse, 1 / t
+        # TODO, add sinc pulse, Cauchy pulse
 
-
-        q =  Integral(expr / (pi * (t - tausym)), (tausym, -oo, oo))
-        return const * q.principal_value()
+        return const * self.noevaluate(expr, t)
 
     def noevaluate(self, expr, t, f=None):
 
-        return Integral(expr / (pi * (t - tausym)), (tausym, -oo, oo))
+        # This is the Cauchy principal value.
+        tau = self.dummy_var(expr, 'tau', real=True)
+        return Integral(expr.subs(t, tau) / (pi * (t - tau)), (tau, -oo, oo))
 
     def check(self, expr, t, f=None):
         pass
