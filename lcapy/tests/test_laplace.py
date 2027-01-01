@@ -153,6 +153,29 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(rect(t + 1).laplace(), 0, "rect(t + 1)")
         self.assertEqual(tri(t + 1).laplace(), 0, "tri(t + 1)")
 
+    def test_laplace_step_products(self):
+        """Check products of rising and falling steps"""
+
+        pulse = expr('u(t - 1) * u(2 - t)')
+        self.assertEqual(pulse.laplace(), (exp(-s) - exp(-2 * s)) / s,
+                         "u(t - 1) * u(2 - t)")
+        self.assertEqual(pulse(s)(t), expr('u(t - 1) - u(t - 2)'),
+                         "round trip")
+        self.assertEqual(expr('u(2 * t - 2) * u(4 - 2 * t)').laplace(),
+                         (exp(-s) - exp(-2 * s)) / s,
+                         "u(2 * t - 2) * u(4 - 2 * t)")
+        self.assertEqual(expr('t * u(t - 1) * u(3 - t)').laplace(),
+                         expr('t * u(t - 1) - t * u(t - 3)').laplace(),
+                         "t * u(t - 1) * u(3 - t)")
+        self.assertEqual(expr('exp(-t) * u(t - 1) * u(3 - t)').laplace(),
+                         (exp(-s - 1) - exp(-3 * s - 3)) / (s + 1),
+                         "exp(-t) * u(t - 1) * u(3 - t)")
+        self.assertEqual(expr('u(t - T) * u(3 * T - t)').laplace(),
+                         expr('(exp(-s * T) - exp(-3 * s * T)) / s'),
+                         "u(t - T) * u(3 * T - t)")
+        self.assertEqual(expr('u(t - 2) * u(1 - t)').laplace(), 0,
+                         "u(t - 2) * u(1 - t)")
+
     def test_damped_sin(self):
 
         H1 = 2 / (2 * s ** 2 + 5 * s + 6)
