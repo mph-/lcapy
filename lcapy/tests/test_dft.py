@@ -105,6 +105,23 @@ class LcapyTester(unittest.TestCase):
         expected = np.fft.ifft(n * np.exp(-2j * np.pi * n / N))
         np.testing.assert_allclose(x.evaluate(n), expected, atol=1e-9)
 
+    def test_DFT_negative_bins(self):
+        """Check DFTs with a special case for a negative frequency"""
+
+        N = symbol('N', integer=True, positive=True)
+        n1 = np.arange(8)
+
+        for string in ('n * exp(-j * 2 * pi * n / N)',
+                       'n * exp(-j * 4 * pi * n / N)',
+                       'n * cos(2 * pi * n / N)',
+                       'n * sin(4 * pi * n / N)',
+                       'n**2 * cos(2 * pi * n / N)'):
+            x = nexpr(string)
+            X = x.DFT(N=N).subs(N, 8)
+            expected = np.fft.fft(x.subs(N, 8).evaluate(n1))
+            np.testing.assert_allclose(X.evaluate(n1), expected, atol=1e-9,
+                                       err_msg=string)
+
     def test_IDFT_excluded_bin(self):
 
         # The bin where the denominator is zero has its own value.
