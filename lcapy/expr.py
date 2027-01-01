@@ -3947,8 +3947,11 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         coeffs = []
         var = self.var
+        if var is None:
+            # A constant.
+            return expr([self.sympy])
 
-        def foo(Npoly, Dpoly):
+        def foo(Npoly, Dpoly, Q=0):
 
             # This seems rather complicated to extract the leading terms.
             NLM, NLC = Npoly.LT()
@@ -3956,10 +3959,18 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
             NLT = sym.Poly(NLM.as_expr() * NLC, var)
             DLT = sym.Poly(DLM.as_expr() * DLC, var)
 
-            Q = NLT / DLT
-            coeffs.append(Q)
+            Q2 = NLT / DLT
+            Npoly2 = sym.Poly(Npoly.as_expr() - Q2 * Dpoly.as_expr(), var)
+            Q += Q2
 
-            Npoly2 = sym.Poly(Npoly.as_expr() - Q * Dpoly.as_expr(), var)
+            if Npoly2.degree() > Dpoly.degree():
+                # The remainder is the next divisor.  If its degree is
+                # larger, the next coefficient would have a negative
+                # power, so divide it as well.
+                foo(Npoly2, Dpoly, Q)
+                return
+
+            coeffs.append(Q)
             if Npoly2 != 0:
                 foo(Dpoly, Npoly2)
 
@@ -4008,6 +4019,9 @@ As a workaround use x.as_expr() %s y.as_expr()""" % op)
 
         coeffs = []
         var = self.var
+        if var is None:
+            # A constant.
+            return expr([self.sympy])
 
         def foo(Npoly, Dpoly):
 

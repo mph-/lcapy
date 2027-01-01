@@ -869,3 +869,28 @@ class LcapyCoreTester(unittest.TestCase):
         self.assertEqual(a, b, 'uexpr')
         self.assertEqual(a.var, x, 'uexpr.var')
         self.assertEqual(c.var, x, '(uexpr * uexpr).var')
+
+    def test_continued_fraction_coeffs(self):
+
+        def check(e, *coeffs):
+            e = expr(e)
+            self.assertEqual(e.continued_fraction_coeffs(), expr(list(coeffs)),
+                             "coeffs %s" % e)
+            self.assertEqual(e.as_continued_fraction().simplify(),
+                             e.simplify(), "%s" % e)
+            self.assertEqual(e.as_continued_fraction_inverse().simplify(),
+                             e.simplify(), "inverse %s" % e)
+
+        check((s**2 + 1) / (s**3 + 2 * s), 0, s, s, s)
+        check((s**2 + 3 * s + 1) / (s + 1), s, 1 / expr(2), 4 * s, 1 / expr(2))
+
+        # The degree of the first remainder is larger than that of the
+        # denominator.
+        check(s**3 + s + 1, s**3 + s, 1)
+        check((s + 2) / (s**3 + s**2 + 4), 0, s**2 - s, 1 / expr(2))
+        check(s**2 + s, s**2 + s)
+
+        # Constants
+        check(5, 5)
+        check(3 / expr(2), 3 / expr(2))
+        check(0, 0)
