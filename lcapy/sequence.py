@@ -697,8 +697,10 @@ class Sequence(ExprList, SeqDomain):
         if self.isempty or h.isempty:
             return self.__class__(())
 
-        Lx = x.extent
-        Lh = h.extent
+        # Use the lengths rather than the extents, since the extents
+        # don't count zeros at the ends.
+        Lx = len(x)
+        Lh = len(h)
         Ly = Lx + Lh - 1
 
         if mode == 'full':

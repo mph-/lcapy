@@ -94,6 +94,22 @@ class LcapyTester(unittest.TestCase):
         self.assertEqual(w / x, a, "divide")
         self.assertEqual(w + a - w, a, "add/sub")
 
+    def test_sequence_convolve_zeros(self):
+        """Check convolution of sequences with zeros at the ends"""
+
+        x = seq((1, 2, 3))
+
+        self.assertEqual(x.convolve(seq((0, 0, 1))), seq((0, 0, 1, 2, 3)),
+                         "delay by 2")
+        self.assertEqual(seq((0, 0, 1)).convolve(x), seq((0, 0, 1, 2, 3)),
+                         "delay by 2, commuted")
+        self.assertEqual(seq((0, 1)).convolve(seq((0, 1))), seq((0, 0, 1)),
+                         "delay by 1 twice")
+        self.assertEqual(x.convolve(seq('{0, 1, _1}')), seq('{1, _3, 5, 3}'),
+                         "origin")
+        self.assertEqual(x.convolve(seq((1, 1, 0))).vals, [1, 3, 5, 3, 0],
+                         "trailing zero")
+
     def test_sequence_lfilter(self):
 
         x = seq((1, 2, 3, 4))
