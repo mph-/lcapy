@@ -374,6 +374,12 @@ class Schematic(NetfileMixin):
 
         self._positions_calculate(method, self.debug, **kwargs)
 
+        # Shared nodes are drawn once per picture, including a PNG retry
+        # after a failed SVG conversion.
+        for node in self.nodes.values():
+            node.drawn = False
+            node.label_drawn = False
+
         # Note, scale does not scale the font size.
         opts = ['scale=%.2f' % self.scale,
                 'transform shape',
@@ -674,7 +680,8 @@ class Schematic(NetfileMixin):
                     display_svg(SVG(filename=svgfilename))
                     return
                 except Exception as e:
-                    warn('Cannot create SVG image object, using PNG: ' + e)
+                    warn('Cannot create SVG image object, using PNG: %s' % e,
+                         stacklevel=2)
 
             from IPython.display import Image, display_png
 
