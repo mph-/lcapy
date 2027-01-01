@@ -27,6 +27,9 @@ from sympy import diag, eye, MatMul, MatAdd, Derivative
 class StateSpace(StateSpaceBase):
     """Continuous-time linear time-invariant state space model."""
 
+    # Value of s at dc.
+    _dc = 0
+
     @property
     def u(self):
         """Input vector."""
