@@ -54,6 +54,25 @@ class LcapyTester(unittest.TestCase):
         # Since there are no sources, the admittance is in the s-domain
         # self.assertEqual(a.ac().C1.B, admittance('-omega * C1'), "B incorrect")
 
+    def test_voltage_divider(self):
+        """Check voltage divider
+
+        """
+        a = Circuit("""
+V 1 0
+R1 1 2
+R2 2 0""")
+
+        self.assertEqual2(a.V.v, voltage('V'), "Voltage across V")
+        self.assertEqual2(a.R1.v, voltage('V * R1 / (R1 + R2)'), "Voltage across R1")
+        self.assertEqual2(a.R2.v, voltage('V * R2 / (R1 + R2)'), "Voltage across R2")
+        self.assertEqual2(a.V.i, current('-V / (R1 + R2)'), "Current through V")
+        self.assertEqual2(a.R1.i, current('V / (R1 + R2)'), "Current through R1V")
+        self.assertEqual2(a.R2.i, current('V / (R1 + R2)'), "Current through R2V")
+        self.assertEqual2(a.V.p, expr('-V ** 2 / (R1 + R2)'), "Power for V")
+        self.assertEqual2(a.R1.p + a.R2.p, expr('V ** 2 / (R1 + R2)'), "Power for R1 and R2")
+
+
     def test_VRC1(self):
         """Check VRC circuit
 
@@ -448,6 +467,25 @@ class LcapyTester(unittest.TestCase):
                 self.assertNotEqual(
                     circuit.ac_model().elements[source_name].keyword[1], 's')
 
+    def test_matrix_equations_initial_conditions(self):
+        """Check the matrix equations include initial voltages and currents."""
+
+        for components in ('C1 2 0 4 7', 'C1 0 2 4 7', 'L1 2 0 4 7',
+                           'L1 2 0 2 3\nL2 3 0 5 1\nK1 L1 L2 0.5\nR2 3 0 4'):
+            with self.subTest(components=components):
+                circuit = Circuit('V1 1 0 {5 * u(t)}\nR1 1 2 3\n' + components)
+
+                node_voltage = circuit.matrix_equations(
+                    invert=True).rhs.sympy.doit()[1]
+                expected = circuit[2].V(s).sympy
+                self.assertEqual(sym.simplify(node_voltage - expected), 0)
+
+                currents = circuit.modified_nodal_analysis().Idict
+                for name in ('R1', components[:2]):
+                    expected = circuit[name].I(s).sympy
+                    self.assertEqual(
+                        sym.simplify(currents[name].sympy - expected), 0)
+
     def test_s_model_initial_conditions_with_source(self):
         """Check s_model response matches the original circuit."""
 
@@ -838,6 +876,58 @@ R2 3 0 1""")
         self.assertEqual(expr(Z[1, 0]), expr('R2'), "Z21")
         self.assertEqual(expr(Z[1, 1]), expr('R1 + R2'), "Z22")
 
+    def test_Yparamsn(self):
+        """Test Y-parameters for N-ports"""
+
+        def check(Y, expected, comment):
+            self.assertEqual(Y.shape, (len(expected), len(expected)), comment)
+            for row, elts in enumerate(expected):
+                for col, elt in enumerate(elts):
+                    self.assertEqual(expr(Y[row, col]), expr(elt),
+                                     "Y%d%d %s" % (row + 1, col + 1, comment))
+
+        oneport = Circuit("""
+        R1 1 2
+        C1 2 0""")
+
+        # Pi network with a transconductance to make it non-reciprocal
+        twoport = Circuit("""
+        R1 1 0
+        R2 2 0
+        R3 1 2
+        G1 2 0 1 0 gm""")
+
+        # Star network
+        threeport = Circuit("""
+        R1 1 4 1
+        R2 2 4 2
+        R3 3 4 3
+        R4 4 0 6""")
+
+        original_convention = state.current_sign_convention
+        try:
+            # The port currents flow into the network irrespective of
+            # the convention for the currents through sources.
+            for convention in ('passive', 'hybrid', 'active'):
+                state.current_sign_convention = convention
+
+                check(oneport.Yparamsn(1, 0),
+                      (('s * C1 / (1 + s * R1 * C1)', ), ), convention)
+
+                # G1 injects gm * V1 into node 2
+                check(twoport.Yparamsn(1, 0, 2, 0),
+                      (('1 / R1 + 1 / R3', '-1 / R3'),
+                       ('-gm - 1 / R3', '1 / R2 + 1 / R3')), convention)
+
+                # Yij = Gi * (delta_ij - Gj / G)
+                # where G = 1 + 1 / 2 + 1 / 3 + 1 / 6 = 2
+                check(threeport.Yparams3(1, 0, 2, 0, 3, 0),
+                      (('1 / 2', '-1 / 4', '-1 / 6'),
+                       ('-1 / 4', '3 / 8', '-1 / 12'),
+                       ('-1 / 6', '-1 / 12', '5 / 18')), convention)
+        finally:
+            state.current_sign_convention = original_convention
+
     def test_in_series(self):
         """Test in_series"""
 
@@ -955,6 +1045,33 @@ R2 3 0 1""")
         a.add("R2 3 4")
 
         self.assertEqual(a.is_connected, False, "not is_connected")
+
+    def test_not_invertible(self):
+        """Check the error if a circuit cannot be solved"""
+
+        a = Circuit('V1 1 0 8\nR1 1 0 2\nR2 2 3 5')
+        with self.assertRaisesRegex(ValueError, 'There is no path to node 0'):
+            a[1].V
+
+        a = Circuit('V1 1 0 ac 8\nV2 1 0 ac 3\nR1 1 0 2')
+        with self.assertRaisesRegex(ValueError, 'loop of voltage sources'):
+            a[1].V
+
+        # The capacitor voltage is not a state variable since it is
+        # the voltage of the source.
+        a = Circuit('V1 1 0 {v(t)}\nC1 1 0\nR1 1 0')
+        with self.assertRaisesRegex(ValueError, 'State-space analysis failed'):
+            a.state_space()
+
+    def test_params_shunt(self):
+        """Check A and B-parameters that are found from the Z-parameters"""
+
+        a = Circuit('R1 1 0 5\nW 1 2')
+
+        self.assertEqual(a.Aparams(1, 0, 2, 0),
+                         Shunt(R(5)).Aparams, "Aparams")
+        self.assertEqual(a.Bparams(1, 0, 2, 0),
+                         Shunt(R(5)).Bparams, "Bparams")
 
     def test_netlist_subs(self):
         """Test netlist subs"""

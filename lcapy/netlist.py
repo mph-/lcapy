@@ -24,11 +24,13 @@ from .simulator import Simulator
 from .subnetlist import SubNetlist
 from .superpositionvoltage import SuperpositionVoltage
 from .superpositioncurrent import SuperpositionCurrent
+from .symbolregistry import symbol_kinds
 from .symbols import j, s, t, omega, omega0
 from .transformdomains import TransformDomains
 from .utils import isiterable
 from .cache import lru_cache, cached_property
 from copy import copy
+from re import findall
 from warnings import warn
 
 
@@ -47,6 +49,39 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
                                       kind=kind)
         self._invalidate()
         self.solver_method = rcParams['sympy.solver']
+
+    def __getstate__(self):
+        """Return state for pickle and copy.  The components are saved as nets,
+        in the same way as `copy()`, since the rest is created from these."""
+
+        nets = [cpt._copy() for cpt in self._elements.values()]
+
+        # Another process may not know these symbols or their assumptions.
+        symbols = {name: (self.symbols[name], symbol_kinds[name])
+                   for name in findall(r'\w+', self.netlist())
+                   if name in self.symbols}
+
+        # Ignore cached properties and the attributes created with the nets.
+        ignore = ('_elements', 'nodes', 'namespaces', 'context', 'parser',
+                  'namer', '_components', '_sim')
+        attrs = {name: val for name, val in self.__dict__.items()
+                 if name not in ignore and not hasattr(self.__class__, name)}
+
+        return nets, symbols, attrs
+
+    def __setstate__(self, state):
+
+        nets, symbols, attrs = state
+
+        Netlist.__init__(self, allow_anon=attrs['allow_anon'])
+        self.__dict__.update(attrs)
+
+        for name, (symbol, kind) in symbols.items():
+            if name not in self.symbols:
+                self.symbols.register(name, symbol, kind)
+
+        for net in nets:
+            self.add(net)
 
     def _analysis_groups(self):
         """Return dictionary of independent source groups keyed by domain.
@@ -994,22 +1029,6 @@ class Netlist(NetlistOpsMixin, NetlistMixin, NetlistSimplifyMixin):
             warn('Note, the time t is relative to %s' % time)
 
         return cct
-
-    def renumber(self, node_map=None):
-        """Renumber nodes using specified node_map.  If node_map not specified
-        then a mapping is created."""
-
-        if node_map is None:
-            node_map = {}
-
-        if len(node_map) != len(self.nodes):
-            node_map = self.augment_node_map(node_map)
-
-        new = self._new()
-
-        for cpt in self._elements.values():
-            new._add(cpt._rename_nodes(node_map))
-        return new
 
     def replace(self, oldname, newname):
         """Replace component.

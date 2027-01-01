@@ -61,15 +61,37 @@ class LcapyTester(unittest.TestCase):
                          True, "Hankel singular values")
         self.assertEqual(ss.eigenvalues, [-1, -2], "eigen values")
 
-    def transfer(self):
+    def test_state_transfer(self):
 
         ss = DTStateSpace(((0, 1), (1, 1)), (1, 1), ((1, 2),), [1])
 
         umin = ss.minimum_energy_input(2, [5, 7], [0, 0])
-        self.assertEqual(umin, [2, 3], "minimum_energy_input")
+        self.assertEqual(umin, Matrix([2, 3]), "minimum_energy_input")
 
         umin = ss.minimum_energy(2, [5, 7], [0, 0])
         self.assertEqual(umin, 13, "minimum_energy")
 
-        xfinal = ss.state_transfer([[2], [3]], xinitial=[0, 0])
-        self.assertEqual(xfinal, [5, 7], "state_transfer")
+        xfinal = ss.state_transfer([[2], [3]], x0=[0, 0])
+        self.assertEqual(xfinal, Matrix([5, 7]), "state_transfer")
+
+    def test_minimum_energy_reaches_state(self):
+
+        x0 = [1, 0]
+        xfinal = [5, 7]
+
+        for B, D in (((1, 1), [1]), (((1, 0), (1, 2)), ((0, 0),))):
+            ss = DTStateSpace(((0, 1), (1, 1)), B, ((1, 2),), D)
+
+            for steps in (2, 3):
+                u = ss.minimum_energy_input(steps, xfinal, x0)
+                self.assertEqual(u.shape, (steps, ss.Nu), "shape")
+
+                x = Matrix(x0)
+                for m in range(steps):
+                    x = ss.A * x + ss.B * u[m, :].T
+                self.assertEqual(x, Matrix(xfinal), "minimum_energy_input")
+
+                self.assertEqual(ss.state_transfer(u, x0), Matrix(xfinal),
+                                 "state_transfer")
+                self.assertEqual(ss.minimum_energy(steps, xfinal, x0),
+                                 sum(v**2 for v in u), "minimum_energy")

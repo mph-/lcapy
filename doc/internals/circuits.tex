@@ -282,6 +282,39 @@ and so the stamp is
 \end{equation}
 
 
+\subsection{Independent current source stamp}
+
+\begin{figure}[!h]
+  \centering
+  \input{figs/I-stamp.pgf}
+  \caption{Current source defined as I k l.}
+  \end{figure}
+
+The equations for a current source are
+%
+\begin{align}
+  I_k = & \; I, \\
+  I_l = & \; -I,
+\end{align}
+%
+and so the stamp is
+%
+\begin{equation}
+  \begin{bmatrix}
+     &  & 1 \\
+     &  & -1 \\
+1 & -1 & 0
+  \end{bmatrix}
+  \begin{bmatrix}
+    V_k \\ V_l \\ I_R
+  \end{bmatrix}
+=
+\begin{bmatrix}
+  I_k \\ I_l \\ V
+\end{bmatrix}.
+\end{equation}
+
+
 \subsection{Capacitor stamps}
 
 \begin{figure}[!h]

@@ -622,7 +622,7 @@ For example::
    >>> ss.is_observable
    True
 
-   >>> ss.state_transfer([[2], [3]], xinitial=[0, 0])
+   >>> ss.state_transfer([[2], [3]], x0=[0, 0])
    ⎡5⎤
    ⎢ ⎥
    ⎣7⎦

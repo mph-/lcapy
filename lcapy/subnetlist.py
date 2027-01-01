@@ -46,6 +46,14 @@ class SubNetlist(NetlistMixin, NetlistSimplifyMixin, NetfileMixin):
         # This creates the stamps but does not solve them.
         self.mna = MNA(self, self.solver_method)
 
+    def _new(self, kind='unknown'):
+        """Create empty circuit.  This is not a SubNetlist since this
+        is not mutable."""
+
+        from .circuit import Circuit
+
+        return Circuit(context=self.context, kind=kind)
+
     def get_I(self, name):
         """Current through component"""
 

@@ -5,15 +5,25 @@ Release notes
 V1.28dev
 ========
 
+- Fixes `thevenin()` and `norton()` of a network without sources, which were reduced to their values at DC
+
+- Fixes sample delays in discrete-time filters created from zeros and poles
+
+- Adds pickling and copying of circuits, for example, for use with multiprocessing
+
 - Fixes zeropad of a sequence that does not start at n = 0
 
 - Raises an error if an `rcParams` entry is set to a value that is not one of its options
+
+- Fixes the error message for circuits that cannot be solved
 
 - Fixes simplification of series voltage sources and parallel current sources
 
 - Fixes state space `reduce()` with the `matchdc` method or with named inputs and outputs
 
 - Fixes state space `balance_reduce()` to remove states of the balanced model
+
+- Fixes `matrix_equations()` for circuits with initial conditions
 
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
@@ -22,6 +32,14 @@ V1.28dev
 - Fixes mesh analysis for some circuits with parallel or shorted components
 
 - Fixes mesh and nodal equations that were shown as `False`
+
+- Fixes the equations and simulation of circuits that are changed after they were analysed or simulated
+
+- Fixes the independent sources of two-port models, for example, from `Circuit.twoport()`
+
+- Fixes `Circuit.Tparams()`
+
+- Fixes the sign of `Circuit.Yparamsn()` and `Circuit.Yparams3()`
 
 
 V1.27

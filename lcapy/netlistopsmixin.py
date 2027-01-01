@@ -346,7 +346,7 @@ class NetlistOpsMixin:
             twoport(cpt1, (N2p, N2m))
         """
 
-        from .twoport import TwoPortAModel, TwoPortBModel, TwoPortGModel
+        from .twoport import TwoPortAModel, TwoPortGModel
         from .twoport import TwoPortHModel, TwoPortYModel, TwoPortZModel
 
         new = self.expand()
@@ -358,36 +358,51 @@ class NetlistOpsMixin:
 
         new._add_ground(N1m)
 
-        if model == 'A':
-            V1a = new.Voc(N1p, N1m, nowarn=True)(s)
-            I1a = new.Isc(N1p, N1m, nowarn=True)(s)
+        port1 = N1p, N1m
+        port2 = N2p, N2m
+
+        # Each source of a model is found with the independent
+        # variables of the model set to zero.  Thus the other port is
+        # either open-circuit or short-circuit.
+
+        def shorted(port):
+            cct = new.copy()
+            cct.add('W %s %s' % port)
+            return cct
+
+        def Voc(cct, port):
+            return cct.Voc(*port, nowarn=True)(s)
+
+        def Isc(cct, port):
+            # The short-circuit current flows out of the positive node
+            # but the port current flows into it.
+            return -cct.Isc(*port, nowarn=True)(s)
+
+        if model in ('A', 'B'):
             A = new.Aparams(N1p, N1m, N2p, N2m)
-            return TwoPortAModel(A, V1a=V1a, I1a=I1a)
-        elif model == 'B':
-            V2b = new.Voc(N2p, N2m, nowarn=True)(s)
-            I2b = new.Isc(N2p, N2m, nowarn=True)(s)
-            A = new.Aparams(N1p, N1m, N2p, N2m)
-            return TwoPortBModel(A.Bparams, V2b=V2b, I2b=I2b)
+            # The sources cannot be measured directly since this requires
+            # V2 = I2 = 0.  With I1 = V2 = 0, V1 = V1a - A12 * I2 and
+            # 0 = I1a - A22 * I2.
+            V1 = Voc(shorted(port2), port1).expr
+            I2 = Isc(new, port2).expr
+            tp = TwoPortAModel(A, V1a=(V1 + A._A12 * I2).simplify(),
+                               I1a=(A._A22 * I2).simplify())
+            return tp if model == 'A' else tp.Bmodel
         elif model == 'Z':
-            V1 = new.Voc(N1p, N1m, nowarn=True)(s)
-            V2 = new.Voc(N2p, N2m, nowarn=True)(s)
             Z = new.Zparams(N1p, N1m, N2p, N2m)
-            return TwoPortZModel(Z, V1z=V1, V2z=V2)
+            return TwoPortZModel(Z, V1z=Voc(new, port1), V2z=Voc(new, port2))
         elif model == 'Y':
-            I1 = new.Isc(N1p, N1m, nowarn=True)(s)
-            I2 = new.Isc(N2p, N2m, nowarn=True)(s)
             Z = new.Zparams(N1p, N1m, N2p, N2m)
-            return TwoPortYModel(Z.Yparams, I1y=I1, I2y=I2)
+            return TwoPortYModel(Z.Yparams, I1y=Isc(shorted(port2), port1),
+                                 I2y=Isc(shorted(port1), port2))
         elif model == 'G':
-            I1 = new.Isc(N1p, N1m, nowarn=True)(s)
-            V2 = new.Voc(N2p, N2m, nowarn=True)(s)
             Z = new.Zparams(N1p, N1m, N2p, N2m)
-            return TwoPortGModel(Z.Gparams, I1g=I1, V2g=V2)
+            return TwoPortGModel(Z.Gparams, I1g=Isc(new, port1),
+                                 V2g=Voc(shorted(port1), port2))
         elif model == 'H':
-            V1 = new.Voc(N1p, N1m, nowarn=True)(s)
-            I2 = new.Isc(N2p, N2m, nowarn=True)(s)
             Z = new.Zparams(N1p, N1m, N2p, N2m)
-            return TwoPortHModel(Z.Hparams, V1h=V1, I2h=I2)
+            return TwoPortHModel(Z.Hparams, V1h=Voc(shorted(port2), port1),
+                                 I2h=Isc(new, port2))
         else:
             raise ValueError('Model %s unknown, must be B, H, Y, or Z' % model)
 
@@ -676,7 +691,7 @@ class NetlistOpsMixin:
 
         See also twoport, Aparams, Bparams, Gparams, Hparams, Sparams, Yparams, and Zparams.
         """
-        return self.Tparams(N1p, N1m, N2p, N2m).Hparams
+        return self.Aparams(N1p, N1m, N2p, N2m).Tparams
 
     def Yparams(self, N1p, N1m, N2p=None, N2m=None):
         """Create Y-parameters for two-port defined by nodes N1p, N1m, N2p, and N2m, where:
@@ -774,7 +789,9 @@ class NetlistOpsMixin:
                                 (row, ports[row][0], ports[row][1]))
 
                 for row in range(len(ports)):
-                    Y[row, col] = admittance(new.elements['V%d_' % row].I(s))
+                    # The port current flows into the network.
+                    I = current_sign(-new.elements['V%d_' % row].I, True)
+                    Y[row, col] = admittance(I(s))
 
                 for row in range(len(ports)):
                     new.remove('V%d_' % row)

@@ -752,6 +752,14 @@ class Cpt(ImmittanceMixin):
         return self.Voc.time()
 
     @property
+    def p(self):
+        """Instantaneous component power.  With the passive sign convention
+        this is positive if power flows into the component and negative if
+        power flows out of the component."""
+        
+        return self.i * self.v
+    
+    @property
     def V0(self):
         """Initial voltage (for capacitors only)."""
 
@@ -1172,7 +1180,7 @@ class RC(RLC):
         if n2 >= 0:
             mna._G[n2, n2] += Y
 
-        if mna.kind == 'ivp' and self.cpt.has_ic:
+        if mna.kind in ('ivp', 'laplace') and self.cpt.has_ic:
             I = self.Isc.sympy
             if n1 >= 0:
                 mna._Is[n1] += I
@@ -1256,7 +1264,7 @@ class C(RC):
     def V0(self):
         """Initial voltage (for capacitors only)."""
 
-        if self.cct.kind == 'ivp' and self.cpt.has_ic:
+        if self.cct.kind in ('ivp', 'laplace') and self.cpt.has_ic:
             return voltage(self.cpt.v0 / s)
         return voltage(0)
 
@@ -1761,7 +1769,7 @@ class L(RLC):
     def I0(self):
         """Initial current (for capacitors only)."""
 
-        if self.cct.kind == 'ivp' and self.cpt.has_ic:
+        if self.cct.kind in ('ivp', 'laplace') and self.cpt.has_ic:
             return current(self.cpt.i0 / s)
         return current(0)
 
@@ -1801,7 +1809,7 @@ class L(RLC):
 
         mna._D[m, m] += -Z
 
-        if mna.kind == 'ivp' and self.cpt.has_ic:
+        if mna.kind in ('ivp', 'laplace') and self.cpt.has_ic:
             V = self.Voc.sympy
             mna._Es[m] += V
 
