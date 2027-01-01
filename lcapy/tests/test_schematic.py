@@ -1,5 +1,8 @@
 from lcapy import *
 import unittest
+from tempfile import TemporaryDirectory
+from lcapy.system import tmpfilename
+from unittest.mock import patch
 
 
 class LcapyTester(unittest.TestCase):
@@ -71,6 +74,33 @@ C 1 3 3; right""")
             content = tmpfile.read()
         if content != match:
             raise ValueError('Schematic mismatch')
+
+    def test_redraw_schematic(self):
+
+        sch = Circuit('R1 1 2; right\nR2 2 3; right').sch
+        first = sch._tikz_draw(draw_nodes='all', label_nodes='all')
+        self.assertEqual(first.count('(2) node[circ]'), 1)
+        self.assertEqual(first.count('(2) node {2}'), 1)
+        self.assertEqual(sch._tikz_draw(draw_nodes='all', label_nodes='all'),
+                         first)
+
+    def test_notebook_svg_fallback(self):
+
+        sch = Circuit('R1 1 2; right\n').sch
+        with TemporaryDirectory() as tmp, \
+                patch('lcapy.schematic.tmpfilename',
+                      side_effect=lambda ext: tmpfilename(ext, tmp)), \
+                patch('builtins.get_ipython', create=True) as ipython, \
+                patch.object(sch, 'tikz_draw') as draw, \
+                patch('lcapy.schematic.png_image_size', return_value=(1, 1)), \
+                patch('IPython.display.display_png') as display:
+            ipython.return_value.config = {'IPKernelApp': {'connection_file': 'test'}}
+            draw.side_effect = [RuntimeError('pdf2svg missing'), None]
+            with self.assertWarnsRegex(UserWarning, 'using PNG: pdf2svg missing'):
+                sch.draw(svg=True)
+        self.assertTrue(draw.call_args_list[0][0][0].endswith('.svg'))
+        self.assertTrue(draw.call_args_list[1][0][0].endswith('.png'))
+        display.assert_called_once()
 
     def test_network_node_positions1(self):
 
