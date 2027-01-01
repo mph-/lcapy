@@ -61,6 +61,64 @@ class LcapyTester(unittest.TestCase):
                          True, "Hankel singular values")
         self.assertEqual(ss.eigenvalues, [-1, -2], "eigen values")
 
+    def test_is_stable(self):
+
+        def is_stable(A):
+            Nx = len(A)
+            return DTStateSpace(A, [1] * Nx, [[1] * Nx], [0]).is_stable
+
+        # The eigenvalues need to be inside the unit circle.
+        self.assertEqual(is_stable([['1/2']]), True, "eigenvalue 1/2")
+        self.assertEqual(is_stable([['-1/2']]), True, "eigenvalue -1/2")
+        self.assertEqual(is_stable([[2]]), False, "eigenvalue 2")
+        self.assertEqual(is_stable([[-2]]), False, "eigenvalue -2")
+        self.assertEqual(is_stable([[1]]), False, "eigenvalue 1")
+        self.assertEqual(is_stable([[-1]]), False, "eigenvalue -1")
+        self.assertEqual(is_stable([[0, 1], ['-1/2', 1]]), True,
+                         "eigenvalues (1 +/- j) / 2")
+        self.assertEqual(is_stable([[0, 1], [-2, -2]]), False,
+                         "eigenvalues -1 +/- j")
+        self.assertEqual(is_stable([['a']]), None, "symbolic")
+
+        # The bilinear transform maps the left half-plane to the
+        # interior of the unit circle.
+        ss = StateSpace([[-1]], [1], [[1]], [0]).discretize()
+        self.assertEqual(ss.subs(dt, 0.1).is_stable, True, "discretize")
+
+    def test_gramians(self):
+
+        A = np.array([[0.5, 0.1], [0, -0.25]])
+        B = np.array([[1], [2]])
+        C = np.array([[1, 1]])
+
+        ss = DTStateSpace(A.tolist(), B.tolist(), C.tolist(), [0])
+
+        # Wc = sum_n A^n B B^T (A^T)^n, Wo = sum_n (A^T)^n C^T C A^n
+        Wc = np.zeros((2, 2))
+        Wo = np.zeros((2, 2))
+        An = np.eye(2)
+        for m in range(100):
+            Wc += An @ B @ B.T @ An.T
+            Wo += An.T @ C.T @ C @ An
+            An = An @ A
+
+        self.assertEqual(np.allclose(ss.Wc.numpy, Wc), True, "Wc")
+        self.assertEqual(np.allclose(ss.Wo.numpy, Wo), True, "Wo")
+
+        # The Hankel singular values are the square roots of the
+        # eigenvalues of Wc @ Wo.
+        h = np.sqrt(np.linalg.eigvals(Wc @ Wo))
+
+        ssb = ss.balance()
+        self.assertEqual(np.allclose(ssb.Wo.numpy, ssb.Wc.numpy), True,
+                         "Wo==Wc")
+        self.assertEqual(np.allclose(ssb.Wc.numpy,
+                                     np.diag(np.diag(ssb.Wc.numpy))), True,
+                         "Wc diagonal")
+        self.assertEqual(np.allclose(sorted(np.diag(ssb.Wc.numpy)),
+                                     sorted(h)), True,
+                         "Hankel singular values")
+
     def test_state_transfer(self):
 
         ss = DTStateSpace(((0, 1), (1, 1)), (1, 1), ((1, 2),), [1])
