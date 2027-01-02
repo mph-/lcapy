@@ -152,8 +152,13 @@ class DTStateSpace(StateSpaceBase):
 
     @cached_property
     def phi(self):
-        """State transition matrix."""
-        return DiscreteTimeDomainMatrix(self.Phi.IZT(causal=True))
+        """State transition matrix, `A**n` for `n >= 0`.
+
+        This is the inverse z-transform of `z * Phi(z)`, since
+        `X(z) = Phi(z) * (z * x[0] + B * U(z))`."""
+
+        zPhi = ZDomainMatrix(self.Phi * zsym)
+        return DiscreteTimeDomainMatrix(zPhi.IZT(causal=True))
 
     def characteristic_polynomial(self):
         """Characteristic polynomial (aka system polynomial).

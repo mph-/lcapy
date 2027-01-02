@@ -40,6 +40,42 @@ class LcapyTester(unittest.TestCase):
         ssd = Z.state_space('DCF')
         #self.assertEqual(ssd.G[0], Z, "G")
 
+    def test_state_transition_matrix(self):
+
+        for A in ([['1/2']], [[0]], [[0, 1], ['-1/6', '5/6']],
+                  [[1, 1], [0, 1]], [[0, 1], [0, 0]]):
+            Nx = len(A)
+            ss = DTStateSpace(A, [1] * Nx, [[1] * Nx], [0])
+
+            # phi(n) = A**n
+            for m in range(5):
+                self.assertEqual(ss.phi.subs(n, m).sympy, ss.A.sympy**m,
+                                 "phi(%d) for A=%s" % (m, A))
+
+    def test_response(self):
+
+        A = [[0, 1], ['-1/6', '5/6']]
+        B = [0, 1]
+        C = [[1, 2]]
+        D = [3]
+        x0 = [2, -1]
+
+        ss = DTStateSpace(A, B, C, D, u=DiscreteTimeDomainMatrix([u(n)]))
+
+        yi = ss.zero_input_response(x0)[0]
+        y = ss.response(x0=x0)[0]
+
+        # Compare with x[n + 1] = A x[n] + B u[n], y[n] = C x[n] + D u[n]
+        xi = Matrix(x0)
+        x = Matrix(x0)
+        for m in range(5):
+            self.assertEqual(yi.subs(n, m), (ss.C * xi)[0],
+                             "zero input response at n=%d" % m)
+            self.assertEqual(y.subs(n, m), (ss.C * x + ss.D)[0],
+                             "response at n=%d" % m)
+            xi = ss.A * xi
+            x = ss.A * x + ss.B
+
     def test_balanced(self):
 
         A = [[1, -2], [3, -4]]
