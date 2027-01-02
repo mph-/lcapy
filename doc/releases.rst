@@ -11,6 +11,8 @@ V1.28dev
 
 - Fixes `is_stable`, the gramians, and `balance()` of `DTStateSpace`
 
+- Fixes the state transition matrix `phi` and the responses of `DTStateSpace`, which were one sample late
+
 - Adds pickling and copying of circuits, for example, for use with multiprocessing
 
 - Fixes zeropad of a sequence that does not start at n = 0
