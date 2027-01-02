@@ -1630,3 +1630,21 @@ W 0 0_2; right
             new = cct.annotate_current(['R1'])
         self.assertEqual(str(new), str(cct.annotate_currents(['R1'])),
                          "annotate_current")
+
+    def test_renumber_unspecified_args(self):
+        """Unspecified arguments must stay unspecified"""
+
+        for net in ('L1 1 0 2', 'C1 1 0 2', 'V1 1 0 ac 5'):
+            cct = Circuit('\n' + net)
+            self.assertEqual(str(cct.renumber()), str(cct.copy()))
+
+        cct = Circuit("""
+        V1 1 0 {u(t)}
+        R1 1 2 1
+        L1 2 0 1""")
+        new = cct.renumber()
+        self.assertEqual(new.is_IVP, False)
+        self.assertEqual(new.L1.i, cct.L1.i)
+
+        eqns = cct.laplace().nodal_analysis().nodal_equations()
+        self.assertEqual('None' in str(eqns), False)

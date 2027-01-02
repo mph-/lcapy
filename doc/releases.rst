@@ -19,6 +19,8 @@ V1.28dev
 
 - Fixes the error message for circuits that cannot be solved
 
+- Fixes `renumber()`, and nodal and mesh analysis, for components with unspecified arguments, such as the initial current of an inductor
+
 - Fixes simplification of series voltage sources and parallel current sources
 
 - Fixes state space `reduce()` with the `matchdc` method or with named inputs and outputs
