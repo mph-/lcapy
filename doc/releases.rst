@@ -45,6 +45,10 @@ V1.28dev
 
 - Fixes the sign of `Circuit.Yparamsn()` and `Circuit.Yparams3()`
 
+- Fixes analysis of circuits where a CCCS or CCVS is listed before its controlling voltage source
+
+- Fixes analysis of a CCVS controlled by the current through an inductor or ammeter
+
 
 V1.27
 =====

@@ -1629,7 +1629,7 @@ class CCVS(DependentSource):
         mna._D[m1, m2] -= H
 
         ccpt = self.cct.elements[cname]
-        if ccpt.is_voltage_source:
+        if ccpt.need_branch_current:
             return
         # Controlling node indices
         n3, n4 = [mna._node_index(name) for name in ccpt.node_names[0:2]]
