@@ -1729,6 +1729,13 @@ class K(Dummy):
         mna._D[m1, m2] += -ZM
         mna._D[m2, m1] += -ZM
 
+        if mna.kind in ('ivp', 'laplace'):
+            # The initial current of each inductor also contributes to
+            # the initial flux linkage of the other.
+            M = ZM / ssym
+            mna._Es[m1] -= M * mna.cct.elements[L2].cpt.i0.sympy
+            mna._Es[m2] -= M * mna.cct.elements[L1].cpt.i0.sympy
+
 
 class L(RLC):
 

@@ -689,6 +689,29 @@ R2 2 0""")
         self.assertEqual(a.R1.v, voltage('V1 * cos(omega_0 * t) * abs(omega_0) / omega_0'),
                          "coupling incorrect")
 
+    def test_K_initial_currents(self):
+        """Test mutual inductance with initial currents"""
+
+        a = Circuit("""
+        R1 1 0 1
+        L1 1 0 2 3
+        R2 2 0 4
+        L2 2 0 8 5
+        K1 L1 L2 1/4""")
+
+        # Equivalent tee-model with M = 1.
+        b = Circuit("""
+        R1 1 0 1
+        La 1 3 1 3
+        R2 2 0 4
+        Lb 2 3 7 5
+        Lc 3 0 1 8""")
+
+        self.assertEqual(a.L1.I(s), b.La.I(s), "L1 current")
+        self.assertEqual(a.L2.I(s), b.Lb.I(s), "L2 current")
+        self.assertEqual(a.L1.i.subs(t, 0), 3, "L1 initial current")
+        self.assertEqual(a.L2.i.subs(t, 0), 5, "L2 initial current")
+
     def test_kill(self):
         """Test kill"""
 

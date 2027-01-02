@@ -29,6 +29,8 @@ V1.28dev
 
 - Fixes drawing of a mutual coupling (`K` component) when the inductors are not side by side
 
+- Fixes coupled inductors with initial currents
+
 - Adds ideal transformers to mesh analysis
 
 - Fixes scaling of noise samples returned by `sample()`
