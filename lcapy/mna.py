@@ -99,7 +99,8 @@ class MNA(object):
                 if cname not in self.cct.elements:
                     raise ValueError(
                         'Undefined controlling source %s for %s' % (cname, elt.name))
-                if cname not in self.unknown_branch_currents:
+                if (cname not in self.unknown_branch_currents and
+                        not self.cct.elements[cname].need_branch_current):
                     self.unknown_branch_currents.append(cname)
 
         # Generate stamps.

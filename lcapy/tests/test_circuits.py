@@ -217,6 +217,15 @@ R2 2 0""")
         self.assertEqual(a.H1.Voc, 0, "Incorrect cpt voltage")
         self.assertEqual(a.H1.Z, 0, "Incorrect cpt impedance")
 
+    def test_current_controlled_source_first(self):
+        """Check CCCS and CCVS listed before their controlling component"""
+
+        nets = ('V1 1 0 10', 'R1 1 2 2', 'V2 2 4 0', 'L1 4 0 1', 'R2 3 0 1')
+        for source, voltage in (('F1 3 0 V2 2', -10), ('H1 3 0 V2 2', 10),
+                                ('H1 3 0 L1 2', 10)):
+            a = Circuit('\n'.join((source, ) + nets))
+            self.assertEqual2(a.R2.V, V(voltage).Voc, source)
+
     def test_V1(self):
         """Test V1"""
 
